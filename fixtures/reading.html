@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Luna &lt;protected&gt; fixture</title>
+  <meta http-equiv="refresh" content="0;url=/unexpected/refresh">
+  <link rel="stylesheet" href="/unexpected/style">
+  <link rel="dns-prefetch" href="//luna-phase0.invalid">
+</head>
+<body>
+  <h1>Protected reading checkpoint</h1>
+  <p>This synthetic page should produce one approved HTTPS GET.</p>
+  <img src="/unexpected/image" alt="Synthetic request marker">
+  <iframe src="/unexpected/frame">discard-me</iframe>
+  <script>fetch('/unexpected/script');</script>
+  <form action="/unexpected/form"><input value="discard-me">discard-me</form>
+  <div contenteditable>discard-me</div>
+  <a href="/next">Reviewed link</a>
+  <a href="javascript:void(0)" hidden>discard-me</a>
+</body>
+</html>
