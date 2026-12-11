@@ -60,7 +60,7 @@ The first six phases retain the provisional **7â€“11 week** estimate for a 
 
 ## Phase 3. Memory, tabs, and windows
 
-**Offline preparation while earlier gates remain open.** The standalone admission policy can be exercised with synthetic measurements and does not enable protected browsing. Its initial Low Memory ceiling is a provisional test threshold, not evidence that release targets have been met. Integration with complete process inventory, real allocations, operating-system pressure signals, and a protected tab shell remains gated and unverified.
+**Offline preparation while earlier gates remain open.** The standalone admission policy can be exercised with synthetic measurements and does not enable protected browsing. Its initial Low Memory ceiling is a provisional test threshold, not evidence that release targets have been met. An offline single-window tab lifecycle model exercises bounded records, eviction selection, and stale restore rejection. Integration with complete process inventory, real allocations, operating-system pressure signals, and a protected tab shell remains gated and unverified.
 
 - **3.1 Measure app-owned memory.** Track the shell, broker, WebView2, model, and future provider subprocesses as one budget. Deduplicate process IDs and track resident working set and private commit independently. Use independent traces for verification and apply OS commit limits where Phase 0 verified coverage.
 - **3.2 Admit work before allocating.** Reserve memory for views, network buffers, parsed documents, restores, and workers. Bound caches, parser allocations, request concurrency, and history. Queue or decline work that cannot fit under the **4 GB app-wide ceiling**.
@@ -122,4 +122,5 @@ The first six phases retain the provisional **7â€“11 week** estimate for a 
 ## Later work
 
 Use beta evidence to prioritize richer reading layouts and additional platforms. Revisit Chromium Embedded Framework or Servo only when product requirements or measured engine limits justify the change. Treat full interactive browsing and manual sign-in as separate releases with verified request-level consent for active content.
+
 

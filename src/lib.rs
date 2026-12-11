@@ -8,6 +8,7 @@ use url::Url;
 pub mod memory;
 pub mod providers;
 pub mod request_policy;
+pub mod tabs;
 
 #[cfg(windows)]
 pub mod window;
@@ -178,7 +179,7 @@ impl Document {
         let links = self
             .links
             .iter()
-            .map(|link| format!("{} â€” {}", link.label, link.destination))
+            .map(|link| format!("{} Ã¢â‚¬â€ {}", link.label, link.destination))
             .collect::<Vec<_>>();
         format!(
             "{}\r\n\r\n{}\r\n\r\n{}",

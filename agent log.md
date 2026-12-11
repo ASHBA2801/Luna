@@ -53,3 +53,9 @@
 - **Files changed.** Added `src/memory.rs` and exposed it from `src/lib.rs`. The standalone policy checks synthetic whole-app samples, explicit outstanding reservations, Low Memory view and restore concurrency, pressure, and sustained recovery. Updated `architecture.md` and `IMPLEMENTATION_PLAN.md` to identify the preparation and its limitations. This entry records its own append.
 - **Verification.** With the existing local Cargo cache, `cargo fmt`, `cargo test --offline --locked` (nine tests passed), and `cargo clippy --offline --locked --all-targets -- -D warnings` passed.
 - **Open work.** The policy has no process inventory, allocation integration, Windows pressure listener, or real release enforcement. Its threshold is provisional and no 4 GB hardware target has been verified. Earlier browsing and isolation gates remain open.
+
+## 2026-12-11 · Phase 3 offline tab lifecycle foundation
+
+- **Files changed.** Added `src/tabs.rs` and exported it in `src/lib.rs`. This in-memory, single-window model bounds tab records and history, identifies eligible least-recently-focused tabs, retains records after failed restores, and rejects restore results after selection changes, navigation, or closure. Updated `architecture.md` and `IMPLEMENTATION_PLAN.md` to describe the prototype and its integration boundaries. This entry records its own append.
+- **Verification.** `cargo fmt`, `cargo test --offline --locked` (12 tests passed, including a synthetic 50-tab lifecycle and stale completions), and `cargo clippy --offline --locked --all-targets -- -D warnings` passed. The first Clippy run failed on a collapsible conditional and passed after correction.
+- **Open work.** No real tab, document, view, link registry, consent flow, position restoration, process memory measurement, window parking, or disk inspection is connected or verified. The model does not establish that unloading reclaims RAM. Earlier privacy and target-device gates remain open.
