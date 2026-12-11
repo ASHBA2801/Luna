@@ -46,6 +46,8 @@ The first six phases retain the provisional **7–11 week** estimate for a solo 
 
 ## Phase 2. Request policy, content, and consent
 
+**Preparation while Phase 0 is open.** Offline policy components and their synthetic tests may be developed without enabling protected public navigation. They do not close the Phase 0 gate or substitute for broker, UI, process-isolation, or network evidence.
+
 - **2.1 Define approved requests.** Bind each approval to an exact URL, tab, HTTP method, and run where applicable. Expire approvals after use or cancellation and check them immediately before dispatch. Make a typed URL or explicit click authorize that exact document.
 - **2.2 Validate destinations and redirects.** Permit public HTTPS GETs only. Validate the resolved address and actual peer connection against the public-network rules. Require new approval for every changed redirect destination, including same-origin redirects. Display any query string the user is authorizing and strip fragments before sending.
 - **2.3 Build requests at the broker.** Allowlist headers, disable cookies, ignore Set-Cookie on all responses, and prohibit authorization headers, referrers, stable identifiers, and request bodies. Implement cancel-before-dispatch and classify policy failures for the UI.

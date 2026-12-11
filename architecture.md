@@ -94,6 +94,8 @@ Use Tauri 2 and WebView2 for app chrome and the locally generated reading surfac
 
 The spike favors a native Windows text reader as the provisional fallback. Its trusted Win32 shell and Rust broker run in one process. The host converts bounded records to plain text for a read-only native control. The control has no web runtime, link dispatch, profile, or navigation callbacks. The fixture broker is restricted to the exact synthetic loopback HTTPS URL and uses an ephemeral trust certificate. The production broker's public destination policy and process-boundary checks remain gate requirements.
 
+An offline request-policy component prepares single-use, tab- and run-scoped HTTPS destination approvals with expiration and cancellation. It has no network capability and is not connected to the fixture or a production broker. URL syntax validation alone does not establish that DNS answers or a connected peer are public. Public navigation remains disabled pending the documented gates.
+
 The separate WebView2 probe receives a compiled synthetic document. Its interception and CSP constrain document resources. The runtime's own network activity still requires independent measurement and OS-level containment. Its disposable InPrivate profile wrote files and was removed after runtime exit and following a restart. The synthetic AppContainer and Job Object probe measures worker and child behavior independently of WebView2. It provides evidence for the worker design, while the inference engine and external network boundary still need verification. [Phase 0 evidence](docs/phase-0/evidence.md)
 
 ## RAM management and tab unloading
