@@ -5,6 +5,7 @@ use std::time::Duration;
 use scraper::{ElementRef, Html, Node, Selector};
 use url::Url;
 
+pub mod memory;
 pub mod providers;
 pub mod request_policy;
 
@@ -177,7 +178,7 @@ impl Document {
         let links = self
             .links
             .iter()
-            .map(|link| format!("{} — {}", link.label, link.destination))
+            .map(|link| format!("{} â€” {}", link.label, link.destination))
             .collect::<Vec<_>>();
         format!(
             "{}\r\n\r\n{}\r\n\r\n{}",

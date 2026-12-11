@@ -47,3 +47,9 @@
 - **Files changed.** Updated `src/lib.rs` to enforce the existing 64 KiB limit before parsing and added a synthetic hostile-markup regression. Updated `src/spike/webview.rs` to handle the bounded parser's error. This entry records its own append.
 - **Verification.** The first test build failed because the WebView2 probe still called the old parser; its call was updated. `cargo fmt`, `cargo test --offline --locked` (six tests passed), and `cargo clippy --offline --locked --all-targets -- -D warnings` then passed with the local Cargo cache.
 - **Open work.** This is a fixture parser boundary, not a verified public broker or complete sanitizer assessment. Decompression, redirect and peer validation, opaque links, UI and independent isolation fixtures remain unfinished. The Phase 0 and Phase 2 exit gates remain open.
+
+## 2026-12-11 · Phase 3 offline admission foundation
+
+- **Files changed.** Added `src/memory.rs` and exposed it from `src/lib.rs`. The standalone policy checks synthetic whole-app samples, explicit outstanding reservations, Low Memory view and restore concurrency, pressure, and sustained recovery. Updated `architecture.md` and `IMPLEMENTATION_PLAN.md` to identify the preparation and its limitations. This entry records its own append.
+- **Verification.** With the existing local Cargo cache, `cargo fmt`, `cargo test --offline --locked` (nine tests passed), and `cargo clippy --offline --locked --all-targets -- -D warnings` passed.
+- **Open work.** The policy has no process inventory, allocation integration, Windows pressure listener, or real release enforcement. Its threshold is provisional and no 4 GB hardware target has been verified. Earlier browsing and isolation gates remain open.

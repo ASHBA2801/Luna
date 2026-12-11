@@ -8,17 +8,17 @@ Build a Windows-first protected browser with a Rust host, an isolated reading vi
 
 | Phase | Estimate | Deliverable |
 | --- | --- | --- |
-| 0. Engine, privacy, and memory spike | 3–5 days | A visible protected reading fixture and measured engine decision |
+| 0. Engine, privacy, and memory spike | 3â€“5 days | A visible protected reading fixture and measured engine decision |
 | 1. Browser shell and official handoffs | 1 week | Manual protected navigation and official provider launchers |
-| 2. Request policy, content, and consent | 2–3 weeks | Verified exact-request authorization and protected data isolation |
-| 3. Memory, tabs, and windows | 1–2 weeks | RAM admission, background unloading, and on-demand restoration |
-| 4. Local research and agent scheduling | 1–2 weeks | Cited research with cancellation and memory-aware multi-window scheduling |
-| 5. Windows beta and release verification | 1–2 weeks | Installer and release evidence on supported Windows machines |
+| 2. Request policy, content, and consent | 2â€“3 weeks | Verified exact-request authorization and protected data isolation |
+| 3. Memory, tabs, and windows | 1â€“2 weeks | RAM admission, background unloading, and on-demand restoration |
+| 4. Local research and agent scheduling | 1â€“2 weeks | Cited research with cancellation and memory-aware multi-window scheduling |
+| 5. Windows beta and release verification | 1â€“2 weeks | Installer and release evidence on supported Windows machines |
 | 6. Local Codex panel | Estimate after Windows spike | Verified integration with the local Codex runtime |
 | 7. Signed-in provider tabs | Estimate after compatibility spike | Optional provider tabs that satisfy the interactive browsing gates |
 | 8. Optional provider adapters | Estimate per experiment | Isolated composer, Antigravity ACP, and controlled excerpt sharing if verified |
 
-The first six phases retain the provisional **7–11 week** estimate for a solo full-time beta. Re-estimate after Phase 0 if network isolation or memory measurements require replacing the reader or shell. Phase 6 follows the beta. Phases 7 and 8 can be evaluated independently after the protected browser baseline is established.
+The first six phases retain the provisional **7â€“11 week** estimate for a solo full-time beta. Re-estimate after Phase 0 if network isolation or memory measurements require replacing the reader or shell. Phase 6 follows the beta. Phases 7 and 8 can be evaluated independently after the protected browser baseline is established.
 
 ## Phase 0. Engine, privacy, and memory spike
 
@@ -59,6 +59,8 @@ The first six phases retain the provisional **7–11 week** estimate for a solo 
 **Exit gate.** Independent network capture and server logs show only explicitly approved protected document requests. Protected requests carry zero cookie headers. Stale links and cross-partition access fail.
 
 ## Phase 3. Memory, tabs, and windows
+
+**Offline preparation while earlier gates remain open.** The standalone admission policy can be exercised with synthetic measurements and does not enable protected browsing. Its initial Low Memory ceiling is a provisional test threshold, not evidence that release targets have been met. Integration with complete process inventory, real allocations, operating-system pressure signals, and a protected tab shell remains gated and unverified.
 
 - **3.1 Measure app-owned memory.** Track the shell, broker, WebView2, model, and future provider subprocesses as one budget. Deduplicate process IDs and track resident working set and private commit independently. Use independent traces for verification and apply OS commit limits where Phase 0 verified coverage.
 - **3.2 Admit work before allocating.** Reserve memory for views, network buffers, parsed documents, restores, and workers. Bound caches, parser allocations, request concurrency, and history. Queue or decline work that cannot fit under the **4 GB app-wide ceiling**.
@@ -120,3 +122,4 @@ The first six phases retain the provisional **7–11 week** estimate for a solo 
 ## Later work
 
 Use beta evidence to prioritize richer reading layouts and additional platforms. Revisit Chromium Embedded Framework or Servo only when product requirements or measured engine limits justify the change. Treat full interactive browsing and manual sign-in as separate releases with verified request-level consent for active content.
+
