@@ -1,4 +1,4 @@
-# Browser Architecture
+﻿# Browser Architecture
 
 The Windows-first browser uses a Rust host and an isolated reading surface. This document defines the intended system and its boundaries. See [the implementation plan](IMPLEMENTATION_PLAN.md) for sequencing and release gates. The architecture remains a design until the relevant checks run on Windows.
 
@@ -96,7 +96,9 @@ The spike favors a native Windows text reader as the provisional fallback. Its t
 
 An offline request-policy component prepares single-use, tab- and run-scoped HTTPS destination approvals with expiration and cancellation. It has no network capability and is not connected to the fixture or a production broker. URL syntax validation alone does not establish that DNS answers or a connected peer are public. Public navigation remains disabled pending the documented gates.
 
-The Windows `luna-ui` executable is an opt-in development shell. A trusted Win32 view maps controls to typed commands. Its fixture controller owns blank tabs, bounded session history, and bundled inert documents. The view renders the active document in native controls. The fixture address field dispatches only local scenarios and has no connection to the loopback transport or production broker.
+The Windows `luna-ui` executable is an opt-in development shell. A trusted Win32 view maps controls to typed commands. Its fixture controller owns blank tabs, bounded session history, and bundled inert documents. The view renders the active document in native controls. The controller exercises the exact approval primitive against simulated dispatches. The fixture address field dispatches only local scenarios and has no connection to the loopback transport or production broker.
+
+The development shell stores the reading-text preference and explicit bookmarks in its own local profile. An exclusive write and atomic replacement protect updates to the preference file. History, open tabs, consent, counters, and documents are session-only. An explicit bookmark can contain its full destination, including the query, and opening it uses the fixture controller's regular consent path.
 
 The separate WebView2 probe receives a compiled synthetic document. Its interception and CSP constrain document resources. The runtime's own network activity still requires independent measurement and OS-level containment. Its disposable InPrivate profile wrote files and was removed after runtime exit and following a restart. The synthetic AppContainer and Job Object probe measures worker and child behavior independently of WebView2. It provides evidence for the worker design, while the inference engine and external network boundary still need verification. [Phase 0 evidence](docs/phase-0/evidence.md)
 
@@ -146,7 +148,7 @@ Trusted app UI â”€â”€> Rust request policy â”€â”€> request b
 
 Add an **Agents** panel with **Local research**, **ChatGPT**, **Codex**, **ChatGPT plugins**, and **Google Antigravity**. Label each route with where the interface opens and where the task runs. Local research is the default for protected pages. The first release opens official web destinations in the user's default browser. Keeping the entire experience in this browser window is a separate release milestone.
 
-The preliminary `luna-handoffs` Windows executable is a standalone native launcher while the Phase 0 gate remains open. Its fixed provider selection passes only the selected official URL to Windows, with no launch parameters or protected state. It does not provide protected browsing or local research; the later browser shell must integrate these handoffs under the same boundary.
+The `luna-handoffs` Windows executable and the fixture shell's Agents panel share a Windows launcher. It accepts a fixed provider selection and passes the selected official URL to Windows. The fixture shell previews these selections by default. Running it with `--official-handoffs` enables the external launch when the user chooses a provider. Local research remains unavailable in the fixture shell.
 
 | Workflow | First supported route | What to verify |
 | --- | --- | --- |

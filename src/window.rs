@@ -2,6 +2,7 @@ use windows::Win32::Foundation::{
     ERROR_CLASS_ALREADY_EXISTS, GetLastError, HINSTANCE, HWND, LPARAM, LRESULT, WPARAM,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
@@ -15,6 +16,21 @@ pub fn wide(value: &str) -> Vec<u16> {
         .encode_utf16()
         .chain([0])
         .collect()
+}
+
+pub fn launch_provider(hwnd: HWND, provider: crate::providers::Provider) -> bool {
+    let destination = wide(provider.destination());
+    let result = unsafe {
+        ShellExecuteW(
+            Some(hwnd),
+            w!("open"),
+            PCWSTR(destination.as_ptr()),
+            None,
+            None,
+            SW_SHOWNORMAL,
+        )
+    };
+    result.0 as isize > 32
 }
 
 pub fn create(title: &str) -> windows::core::Result<HWND> {

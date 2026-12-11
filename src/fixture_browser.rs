@@ -144,6 +144,7 @@ pub struct Counts {
 }
 
 pub struct Tab {
+    pub(crate) id: u64,
     history: Vec<Page>,
     index: usize,
     pub status: Status,
@@ -153,8 +154,9 @@ pub struct Tab {
 }
 
 impl Tab {
-    fn new() -> Self {
+    fn new(id: u64) -> Self {
         Self {
+            id,
             history: Vec::new(),
             index: 0,
             status: Status::Ready,
@@ -228,6 +230,7 @@ pub struct Browser {
     pub selected: usize,
     article: Rc<Document>,
     notes: Rc<Document>,
+    next_tab: u64,
     next_request: u64,
     delayed: VecDeque<u64>,
     pub counts: Counts,
@@ -237,7 +240,7 @@ impl Default for Browser {
     fn default() -> Self {
         let base = Url::parse(HOME).unwrap();
         Self {
-            tabs: vec![Tab::new()],
+            tabs: vec![Tab::new(0)],
             selected: 0,
             article: Rc::new(
                 Document::parse_bounded(include_str!("../fixtures/ui-article.html"), &base)
@@ -246,6 +249,7 @@ impl Default for Browser {
             notes: Rc::new(
                 Document::parse_bounded(include_str!("../fixtures/ui-notes.html"), &base).unwrap(),
             ),
+            next_tab: 1,
             next_request: 0,
             delayed: VecDeque::new(),
             counts: Counts::default(),
@@ -266,7 +270,8 @@ impl Browser {
             self.cancel();
         }
         self.selected = self.tabs.len();
-        self.tabs.push(Tab::new());
+        self.tabs.push(Tab::new(self.next_tab));
+        self.next_tab += 1;
         true
     }
 
@@ -413,7 +418,7 @@ impl Browser {
         let destination =
             Destination::parse(request.url.as_str()).expect("fixture HTTPS destination");
         let scope = Scope {
-            tab: self.selected as u64,
+            tab: self.active().id,
             run: Some(request.id),
         };
         let now = Instant::now();

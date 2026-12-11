@@ -15,6 +15,9 @@ pub mod tabs;
 #[cfg(all(windows, feature = "fixture-ui"))]
 pub mod fixture_ui;
 
+#[cfg(all(windows, feature = "fixture-ui"))]
+mod fixture_profile;
+
 #[cfg(windows)]
 pub mod window;
 

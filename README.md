@@ -1,4 +1,4 @@
-# Luna
+﻿# Luna
 
 Luna is a Windows-first Rust prototype for a protected reading browser and an on-device research agent. Its intended design separates trusted browser controls, an authorized request broker, an inert reading view, and isolated workers. Official provider workflows open separately in their supported clients.
 
@@ -6,9 +6,9 @@ Luna is a Windows-first Rust prototype for a protected reading browser and an on
 
 ## What exists today
 
-- A native Windows browser UI fixture with tabs, an address bar, session history, find, and two linked bundled documents. Launch it with `cargo run --locked --features fixture-ui --bin luna-ui` and choose **Open test pages** or enter `luna.test`. [Browser UI plan](docs/browser-ui-implementation-plan.md)
+- A native Windows browser UI fixture with tabs, session history, find, query and redirect consent, bookmarks, and a reading-text preference. Launch it with `cargo run --locked --features fixture-ui --bin luna-ui` and choose **Open test pages** or enter `luna.test`. [Browser UI plan and test instructions](docs/browser-ui-implementation-plan.md)
 - A native Win32 fixture reader and a local HTTPS fixture server. The reader displays bounded, reduced text and links after an explicit approval; the automated smoke mode approves the fixture for testing.
-- A standalone official handoff launcher for fixed provider destinations. The launcher is separate from the future browser shell; real account-specific workflows have not been verified.
+- A standalone launcher and a fixture Agents panel for fixed provider destinations. The panel previews choices by default. Add `-- --official-handoffs` to the fixture launch command to enable opening a chosen provider in the default browser. Account-specific workflows remain pending.
 - Synthetic WebView2 profile and recovery probes and an AppContainer/Job Object worker probe. WebView2 is limited to experimentation; the native reader is the provisional fallback.
 - Offline request approval and parser-boundary preparation, plus standalone memory admission and in-memory tab lifecycle models. These are not connected to a production broker, live tabs, or operating-system pressure events.
 

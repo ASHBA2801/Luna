@@ -1,4 +1,4 @@
-# Rust Agentic Browser Implementation Plan
+﻿# Rust Agentic Browser Implementation Plan
 
 Build a Windows-first protected browser with a Rust host, an isolated reading view, and an on-device research agent. Ship official ChatGPT, Codex, plugin, and Google Antigravity handoffs with the first release. Treat local and embedded provider integrations as follow-up phases.
 
@@ -36,7 +36,7 @@ The first six phases retain the provisional **7â€“11 week** estimate for a 
 
 **Preparation while Phase 0 is open.** Develop the browser layout, keyboard commands, and manual test experience against bundled fixtures, and exercise the standalone official handoff prototype independently. [Browser UI implementation plan](docs/browser-ui-implementation-plan.md) defines the interface, sequence, and manual acceptance tests. Production protected navigation still requires the Phase 0 evidence and the applicable Phase 2 broker and policy checks before it is enabled.
 
-The Windows fixture shell is available with `cargo run --locked --features fixture-ui --bin luna-ui`. It starts with a blank tab and can read two bundled pages without network access or a test certificate.
+The Windows fixture shell is available with `cargo run --locked --features fixture-ui --bin luna-ui`. It starts with a blank tab, reads two bundled pages, and exercises consent, cancellation, and restore without network access or a test certificate. Its local profile stores explicit bookmarks and a reading-text preference. Agents previews fixed official destinations, with an explicit launch mode for the default-browser handoff check. [Fixture acceptance and evidence](docs/browser-ui-implementation-plan.md#manual-acceptance-checklist)
 
 - **1.1 Build trusted chrome.** Put a horizontal tab strip above the navigation toolbar and address bar. Add standard Windows window controls, familiar browser shortcuts, a Protection panel, and a collapsible Agents panel. Verify keyboard and mouse flows in the fixture shell before connecting the production broker. Keep privileged commands scoped to the local trusted interface.
 - **1.2 Connect manual navigation.** Route typed addresses and clicked links through the Rust controller. Show loading, failed, blocked, and unsupported page states. Use session-only history and reuse a retained document when available.

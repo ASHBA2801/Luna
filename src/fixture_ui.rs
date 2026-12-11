@@ -1,11 +1,21 @@
 //! Native chrome for the development-only, network-free fixture controller.
 
+use std::path::PathBuf;
+
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    CLIP_DEFAULT_PRECIS, ClientToScreen, CreateFontW, DEFAULT_CHARSET, DEFAULT_QUALITY,
-    DeleteObject, OUT_DEFAULT_PRECIS,
+    CLIP_DEFAULT_PRECIS, COLOR_HOTLIGHT, COLOR_WINDOW, COLOR_WINDOWTEXT, ClientToScreen,
+    CreateFontW, DEFAULT_CHARSET, DEFAULT_QUALITY, DeleteObject, GetSysColor, GetSysColorBrush,
+    HDC, OUT_DEFAULT_PRECIS, SetBkColor, SetTextColor,
+};
+use windows::Win32::System::Com::{
+    CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
+    CoUninitialize,
 };
 use windows::Win32::System::SystemServices::SS_NOPREFIX;
+use windows::Win32::UI::Accessibility::{
+    CLSID_AccPropServices, IAccPropServices, Name_Property_GUID, PROPID_ACC_NAME,
+};
 use windows::Win32::UI::Controls::{EM_LIMITTEXT, EM_SCROLLCARET, EM_SETCUEBANNER, EM_SETSEL};
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForWindow, SetProcessDpiAwarenessContext,
@@ -15,6 +25,8 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, Result, w};
 
 use crate::fixture_browser::{Browser, HOME, MAX_ADDRESS, SCENARIOS, Status, display_destination};
+use crate::fixture_profile::{Bookmark, Preferences, Profile};
+use crate::providers::Provider;
 use crate::window::{self, wide};
 
 const RELAYOUT: u32 = WM_APP + 3;
@@ -38,6 +50,13 @@ const CANCEL: usize = 133;
 const EXACT_URL: usize = 134;
 const RECOVER: usize = 135;
 const PROTECTION: usize = 136;
+const BOOKMARK: usize = 137;
+const AGENTS: usize = 138;
+const PANEL_CLOSE: usize = 139;
+const LARGE_TEXT: usize = 140;
+const LOCAL_RESEARCH: usize = 141;
+const FIRST_PROVIDER: usize = 142;
+const IDENTITY: usize = 147;
 
 #[derive(Clone, Copy)]
 enum Action {
@@ -61,10 +80,55 @@ enum Action {
     Cancel,
     Recover,
     Protection,
+    SaveBookmark,
+    BookmarkMenu,
+    ToggleAgents,
+    Settings,
+    ClosePanel,
+    LargeText,
+    Provider(Provider),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Panel {
+    Agents,
+    Settings,
+}
+
+struct ComApartment(bool);
+
+impl Drop for ComApartment {
+    fn drop(&mut self) {
+        if self.0 {
+            unsafe {
+                CoUninitialize();
+            }
+        }
+    }
 }
 
 pub fn run() -> crate::Result<()> {
+    let mut profile_path = None;
+    let mut official_handoffs = false;
+    let mut args = std::env::args_os().skip(1);
+    while let Some(arg) = args.next() {
+        if arg == "--profile" && profile_path.is_none() {
+            profile_path = Some(PathBuf::from(
+                args.next().ok_or("Expected a fixture profile directory")?,
+            ));
+        } else if arg == "--official-handoffs" {
+            official_handoffs = true;
+        } else {
+            return Err("Usage: luna-ui [--profile <directory>] [--official-handoffs]".into());
+        }
+    }
     unsafe {
+        let com = ComApartment(CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok());
+        let accessibility = if com.0 {
+            CoCreateInstance(&CLSID_AccPropServices, None, CLSCTX_INPROC_SERVER).ok()
+        } else {
+            None
+        };
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         let hwnd = window::create_host(
             "Luna - Test mode",
@@ -73,12 +137,18 @@ pub fn run() -> crate::Result<()> {
             WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
             (1080, 690),
         )?;
-        let mut ui = Ui::new(hwnd)?;
+        let mut ui = Ui::new(
+            hwnd,
+            Profile::new(profile_path).ok(),
+            official_handoffs,
+            accessibility,
+        )?;
         ui.render();
         let _ = ShowWindow(hwnd, SW_SHOW);
         ui.focus_address();
         SetTimer(Some(hwnd), 1, 100, None);
         let result = window::message_loop_filtered(|message| ui.handle(message));
+        ui.clear_accessibility();
         DestroyWindow(hwnd)?;
         result?;
     }
@@ -94,7 +164,13 @@ unsafe extern "system" fn procedure(
     unsafe {
         match message {
             WM_COMMAND if lparam.0 != 0 && wparam.0 >> 16 == 0 => {
-                let _ = PostMessageW(Some(hwnd), window::COMMAND_MESSAGE, wparam, LPARAM(0));
+                let revision = GetWindowLongPtrW(hwnd, GWLP_USERDATA);
+                let _ = PostMessageW(
+                    Some(hwnd),
+                    window::COMMAND_MESSAGE,
+                    wparam,
+                    LPARAM(revision),
+                );
                 LRESULT(0)
             }
             WM_SIZE => {
@@ -120,9 +196,24 @@ unsafe extern "system" fn procedure(
                 let dpi = GetDpiForWindow(hwnd).max(96) as i32;
                 limits.ptMinTrackSize = POINT {
                     x: 320 * dpi / 96,
-                    y: 360 * dpi / 96,
+                    y: 420 * dpi / 96,
                 };
                 LRESULT(0)
+            }
+            WM_CTLCOLORSTATIC => {
+                let id = GetDlgCtrlID(HWND(lparam.0 as _)) as usize;
+                let text = if id == IDENTITY {
+                    COLOR_HOTLIGHT
+                } else {
+                    COLOR_WINDOWTEXT
+                };
+                let hdc = HDC(wparam.0 as _);
+                SetTextColor(hdc, windows::Win32::Foundation::COLORREF(GetSysColor(text)));
+                SetBkColor(
+                    hdc,
+                    windows::Win32::Foundation::COLORREF(GetSysColor(COLOR_WINDOW)),
+                );
+                LRESULT(GetSysColorBrush(COLOR_WINDOW).0 as isize)
             }
             WM_CLOSE => {
                 PostQuitMessage(0);
@@ -141,6 +232,7 @@ struct Controls {
     back: HWND,
     forward: HWND,
     reload: HWND,
+    address_label: HWND,
     address: HWND,
     identity: HWND,
     status: HWND,
@@ -149,6 +241,7 @@ struct Controls {
     open: HWND,
     link: HWND,
     destination: HWND,
+    find_label: HWND,
     find: HWND,
     find_count: HWND,
     find_close: HWND,
@@ -160,6 +253,16 @@ struct Controls {
     recover: HWND,
     protection: HWND,
     details: HWND,
+    bookmark: HWND,
+    agents: HWND,
+    panel_heading: HWND,
+    panel_description: HWND,
+    panel_close: HWND,
+    large_text: HWND,
+    local_research: HWND,
+    providers: [HWND; Provider::ALL.len()],
+    panel_status: HWND,
+    notice: HWND,
 }
 
 fn control(
@@ -216,6 +319,16 @@ impl Controls {
             )?;
             close_tabs[index] = button(CLOSE_TAB + index, "×")?;
         }
+        let mut providers = [HWND::default(); Provider::ALL.len()];
+        for (index, provider) in Provider::ALL.into_iter().enumerate() {
+            providers[index] = control(
+                hwnd,
+                w!("BUTTON"),
+                provider.label(),
+                WS_TABSTOP | WINDOW_STYLE(BS_MULTILINE as u32),
+                FIRST_PROVIDER + index,
+            )?;
+        }
         Ok(Self {
             tabs,
             close_tabs,
@@ -224,8 +337,15 @@ impl Controls {
             back: button(BACK, "Back")?,
             forward: button(FORWARD, "Forward")?,
             reload: button(RELOAD, "Reload")?,
+            address_label: label("Address")?,
             address: edit(ADDRESS, ES_AUTOHSCROLL)?,
-            identity: label("Protected reading  ·  Test mode")?,
+            identity: control(
+                hwnd,
+                w!("STATIC"),
+                "Protected reading  ·  Test mode",
+                WINDOW_STYLE(SS_NOPREFIX.0),
+                IDENTITY,
+            )?,
             status: label("")?,
             heading: label("")?,
             reader: control(
@@ -242,6 +362,7 @@ impl Controls {
             open: button(OPEN, "Open test pages")?,
             link: button(LINK, "Open link")?,
             destination: label("")?,
+            find_label: label("Find in page")?,
             find: edit(FIND, ES_AUTOHSCROLL)?,
             find_count: label("")?,
             find_close: button(FIND_CLOSE, "Close Find")?,
@@ -261,6 +382,16 @@ impl Controls {
             recover: button(RECOVER, "Retry")?,
             protection: button(PROTECTION, "Protection")?,
             details: label("")?,
+            bookmark: button(BOOKMARK, "☆ Bookmark")?,
+            agents: button(AGENTS, "Agents")?,
+            panel_heading: label("")?,
+            panel_description: label("")?,
+            panel_close: button(PANEL_CLOSE, "Close")?,
+            large_text: button(LARGE_TEXT, "Large reading text: Off")?,
+            local_research: button(LOCAL_RESEARCH, "Local research (unavailable)")?,
+            providers,
+            panel_status: label("")?,
+            notice: label("")?,
         })
     }
 }
@@ -270,7 +401,7 @@ struct Ui {
     browser: Browser,
     controls: Controls,
     tabs: Vec<usize>,
-    groups: [Vec<HWND>; 3],
+    groups: [Vec<HWND>; 4],
     dpi: i32,
     font: windows::Win32::Graphics::Gdi::HFONT,
     heading_font: windows::Win32::Graphics::Gdi::HFONT,
@@ -280,10 +411,24 @@ struct Ui {
     find_return: HWND,
     consent_return: HWND,
     protection: bool,
+    accessibility: Option<IAccPropServices>,
+    profile: Option<Profile>,
+    preferences: Preferences,
+    official_handoffs: bool,
+    panel: Option<Panel>,
+    notice: String,
+    agent_status: String,
+    reading_font: windows::Win32::Graphics::Gdi::HFONT,
+    command_revision: isize,
 }
 
 impl Ui {
-    fn new(hwnd: HWND) -> Result<Self> {
+    fn new(
+        hwnd: HWND,
+        profile: Option<Profile>,
+        official_handoffs: bool,
+        accessibility: Option<IAccPropServices>,
+    ) -> Result<Self> {
         let controls = Controls::new(hwnd)?;
         unsafe {
             SendMessageW(
@@ -305,8 +450,16 @@ impl Ui {
                 None,
                 Some(LPARAM(w!("Find in page").as_ptr() as isize)),
             );
+            let _ = EnableWindow(controls.local_research, false);
         }
-        Ok(Self {
+        let (preferences, notice) = match profile.as_ref().map(Profile::load) {
+            Some(Ok(preferences)) => (preferences, String::new()),
+            _ => (
+                Preferences::default(),
+                "Local preferences and bookmarks are unavailable.".into(),
+            ),
+        };
+        let ui = Self {
             hwnd,
             browser: Browser::default(),
             controls,
@@ -321,12 +474,67 @@ impl Ui {
             find_return: HWND::default(),
             consent_return: HWND::default(),
             protection: false,
-        })
+            accessibility,
+            profile,
+            preferences,
+            official_handoffs,
+            panel: None,
+            notice,
+            agent_status: String::new(),
+            reading_font: Default::default(),
+            command_revision: 0,
+        };
+        for (control, name) in ui.accessibility_names() {
+            if let Some(accessibility) = &ui.accessibility {
+                let name = wide(name);
+                for property in [Name_Property_GUID, PROPID_ACC_NAME] {
+                    let _ = unsafe {
+                        accessibility.SetHwndPropStr(
+                            control,
+                            OBJID_CLIENT.0 as u32,
+                            CHILDID_SELF,
+                            property,
+                            PCWSTR(name.as_ptr()),
+                        )
+                    };
+                }
+            }
+        }
+        Ok(ui)
+    }
+
+    fn accessibility_names(&self) -> impl Iterator<Item = (HWND, &'static str)> {
+        let c = &self.controls;
+        [
+            (c.address, "Address"),
+            (c.find, "Find in page"),
+            (c.reader, "Reading area"),
+            (c.exact_url, "Exact destination"),
+            (c.panel_close, "Close side panel"),
+        ]
+        .into_iter()
+        .chain(c.close_tabs.map(|handle| (handle, "Close tab")))
+    }
+
+    fn clear_accessibility(&self) {
+        if let Some(accessibility) = &self.accessibility {
+            for (control, _) in self.accessibility_names() {
+                let _ = unsafe {
+                    accessibility.ClearHwndProps(
+                        control,
+                        OBJID_CLIENT.0 as u32,
+                        CHILDID_SELF,
+                        &[Name_Property_GUID, PROPID_ACC_NAME],
+                    )
+                };
+            }
+        }
     }
 
     fn handle(&mut self, message: &MSG) -> Option<bool> {
         let action = match message.message {
             RELAYOUT => {
+                self.invalidate_commands();
                 self.layout();
                 None
             }
@@ -338,7 +546,11 @@ impl Ui {
                 }
                 None
             }
-            window::COMMAND_MESSAGE if message.hwnd == self.hwnd => self.command(message.wParam.0),
+            window::COMMAND_MESSAGE
+                if message.hwnd == self.hwnd && message.lParam.0 == self.command_revision =>
+            {
+                self.command(message.wParam.0)
+            }
             WM_KEYDOWN | WM_SYSKEYDOWN => {
                 if let Some(action) = self.key(message) {
                     return Some(self.act(action));
@@ -351,6 +563,14 @@ impl Ui {
             _ => None,
         };
         action.map(|action| self.act(action))
+    }
+
+    fn invalidate_commands(&mut self) {
+        self.command_revision = self.command_revision.wrapping_add(1);
+        // Commands queued for an older tab, prompt, or tab-strip layout cannot target current controls.
+        unsafe {
+            SetWindowLongPtrW(self.hwnd, GWLP_USERDATA, self.command_revision);
+        }
     }
 
     fn command(&self, id: usize) -> Option<Action> {
@@ -368,6 +588,11 @@ impl Ui {
             CANCEL => Action::Cancel,
             RECOVER => Action::Recover,
             PROTECTION => Action::Protection,
+            BOOKMARK => Action::SaveBookmark,
+            AGENTS => Action::ToggleAgents,
+            PANEL_CLOSE => Action::ClosePanel,
+            LARGE_TEXT => Action::LargeText,
+            FIRST_PROVIDER..=146 => Action::Provider(*Provider::ALL.get(id - FIRST_PROVIDER)?),
             TAB..=106 => Action::Select(*self.tabs.get(id - TAB)?),
             CLOSE_TAB..=116 => Action::Close(*self.tabs.get(id - CLOSE_TAB)?),
             _ => return None,
@@ -389,6 +614,7 @@ impl Ui {
             (VK_RIGHT, false, true) => Some(Action::Step(1)),
             (VK_R, true, false) | (VK_F5, false, false) => Some(Action::Reload),
             (VK_F, true, false) => Some(Action::Find),
+            (VK_D, true, false) => Some(Action::SaveBookmark),
             (VK_ESCAPE, false, false) => Some(Action::Escape),
             (VK_RETURN, false, false) if focus == self.controls.address => Some(Action::Submit),
             (VK_RETURN, false, false) if focus == self.controls.find => {
@@ -417,19 +643,20 @@ impl Ui {
                 cycle_focus(&visible, focus, direction);
             }
             VK_F6 => {
-                let current = self
-                    .groups
-                    .iter()
-                    .position(|controls| controls.contains(&focus));
-                let targets = [
-                    Some(self.selected_button()),
-                    Some(self.controls.address),
-                    Some(self.controls.reader),
-                ];
-                let next = (current.unwrap_or(1) as isize + direction).rem_euclid(3) as usize;
-                if let Some(target) = targets[next] {
-                    focus_control(target);
+                let mut targets = vec![(0, self.selected_button()), (1, self.controls.address)];
+                if available(self.controls.reader) {
+                    targets.push((2, self.controls.reader));
                 }
+                if available(self.controls.panel_close) {
+                    targets.push((3, self.controls.panel_close));
+                }
+                let position = targets
+                    .iter()
+                    .position(|(group, _)| self.groups[*group].contains(&focus))
+                    .unwrap_or(1);
+                let next =
+                    (position as isize + direction).rem_euclid(targets.len() as isize) as usize;
+                focus_control(targets[next].1);
             }
             VK_LEFT | VK_RIGHT
                 if self.groups[0].contains(&focus)
@@ -443,6 +670,14 @@ impl Ui {
                     .filter(|&control| available(control))
                     .collect::<Vec<_>>();
                 cycle_focus(&targets, focus, if key == VK_LEFT { -1 } else { 1 });
+            }
+            VK_UP | VK_DOWN if self.groups[3].contains(&focus) => {
+                let targets = self.groups[3]
+                    .iter()
+                    .copied()
+                    .filter(|&control| available(control))
+                    .collect::<Vec<_>>();
+                cycle_focus(&targets, focus, if key == VK_UP { -1 } else { 1 });
             }
             VK_RETURN
                 if self
@@ -466,10 +701,26 @@ impl Ui {
     }
 
     fn act(&mut self, action: Action) -> bool {
+        self.invalidate_commands();
         let mut focus = None;
         let before = unsafe { GetFocus() };
+        let old_tab = self.browser.active().id;
         let had_consent = self.browser.active().consent().is_some();
+        let draft = get_text(self.controls.address);
+        let keep_edit = matches!(
+            action,
+            Action::Protection
+                | Action::SaveBookmark
+                | Action::Settings
+                | Action::ToggleAgents
+                | Action::ClosePanel
+                | Action::LargeText
+                | Action::Provider(_)
+        );
         let mut submitted = None;
+        if !keep_edit {
+            self.notice.clear();
+        }
         match action {
             Action::Address => {
                 self.focus_address();
@@ -518,6 +769,8 @@ impl Ui {
                     self.render();
                 } else if self.protection {
                     return self.act(Action::Protection);
+                } else if available(self.controls.panel_close) {
+                    return self.act(Action::ClosePanel);
                 } else if self.find {
                     self.close_find();
                 }
@@ -532,6 +785,18 @@ impl Ui {
                 focus = Some(self.controls.reader);
             }
             Action::Find => {
+                if self
+                    .browser
+                    .active()
+                    .page()
+                    .and_then(|page| page.document.as_ref())
+                    .is_none()
+                {
+                    return false;
+                }
+                if self.panel.is_some() && !available(self.controls.reader) {
+                    self.panel = None;
+                }
                 if !self.find {
                     self.find_return = unsafe { GetFocus() };
                 }
@@ -569,7 +834,12 @@ impl Ui {
                 }
             }
             Action::Menu => {
-                let mut entries = vec![(1, "&New tab"), (2, "Open &50 test tabs")];
+                let mut entries = vec![
+                    (1, "&New tab"),
+                    (5, "&Bookmarks"),
+                    (6, "&Settings"),
+                    (2, "Open &50 test tabs"),
+                ];
                 if self.browser.active().page().is_some() {
                     entries.push((3, "&Unload current page"));
                 }
@@ -587,6 +857,8 @@ impl Ui {
                     Some(2) => while self.browser.tabs.len() < 50 && self.browser.new_tab() {},
                     Some(3) => self.browser.unload(),
                     Some(4) => self.browser.release(),
+                    Some(5) => return self.act(Action::BookmarkMenu),
+                    Some(6) => return self.act(Action::Settings),
                     Some(id) if id >= 10 => self.browser.submit(SCENARIOS[id - 10].1),
                     _ => return false,
                 }
@@ -602,10 +874,97 @@ impl Ui {
                 self.protection = !self.protection;
                 focus = Some(self.controls.protection);
             }
+            Action::SaveBookmark => {
+                if had_consent {
+                    return false;
+                }
+                if let Some(page) = self.browser.active().page() {
+                    let bookmark = Bookmark {
+                        url: page.url.clone(),
+                        title: page.title.clone(),
+                    };
+                    self.update_preferences(
+                        move |prefs| prefs.add_bookmark(bookmark),
+                        "Bookmark saved.",
+                    );
+                }
+            }
+            Action::BookmarkMenu => {
+                if let Some(profile) = &self.profile
+                    && let Ok(preferences) = profile.load()
+                {
+                    self.preferences = preferences;
+                    self.dpi = 0;
+                }
+                if self.preferences.bookmarks.is_empty() {
+                    self.notice =
+                        "No bookmarks saved. Press Ctrl+D on a test page to save it.".into();
+                    self.render();
+                    set_text(self.controls.address, &draft);
+                    return false;
+                }
+                let entries = self
+                    .preferences
+                    .bookmarks
+                    .iter()
+                    .enumerate()
+                    .map(|(index, bookmark)| (index + 1, bookmark.title.as_str()));
+                if let Some(id) = popup(self.controls.menu, entries, None, true) {
+                    self.browser
+                        .submit(self.preferences.bookmarks[id - 1].url.as_str());
+                } else {
+                    return false;
+                }
+            }
+            Action::ToggleAgents => {
+                if self.panel == Some(Panel::Agents) {
+                    return self.act(Action::ClosePanel);
+                }
+                self.panel = Some(Panel::Agents);
+                focus = Some(self.controls.panel_close);
+            }
+            Action::Settings => {
+                self.panel = Some(Panel::Settings);
+                focus = Some(self.controls.large_text);
+            }
+            Action::ClosePanel => {
+                focus = Some(if self.panel == Some(Panel::Agents) {
+                    self.controls.agents
+                } else {
+                    self.controls.menu
+                });
+                self.panel = None;
+            }
+            Action::LargeText => {
+                self.update_preferences(
+                    |prefs| {
+                        prefs.large_text = !prefs.large_text;
+                        Ok(())
+                    },
+                    "Reading preference saved.",
+                );
+            }
+            Action::Provider(provider) => {
+                if self.panel != Some(Panel::Agents) {
+                    return false;
+                }
+                self.agent_status = if self.official_handoffs {
+                    if window::launch_provider(self.hwnd, provider) {
+                        "Opened in your default browser.".into()
+                    } else {
+                        "Could not open the default browser. Check Windows browser settings.".into()
+                    }
+                } else {
+                    format!("Test handoff selected\r\n{}", provider.destination())
+                };
+            }
         }
         let consent = self.browser.active().consent().is_some();
-        if consent && (!had_consent || matches!(action, Action::Approve)) {
-            if !had_consent {
+        let tab_changed = self.browser.active().id != old_tab;
+        if consent && (!had_consent || tab_changed || matches!(action, Action::Approve)) {
+            if tab_changed {
+                self.consent_return = self.controls.address;
+            } else if !had_consent {
                 self.consent_return = before;
             }
             focus = Some(self.controls.cancel);
@@ -613,6 +972,9 @@ impl Ui {
             focus = Some(self.consent_return);
         }
         self.render();
+        if keep_edit {
+            set_text(self.controls.address, &draft);
+        }
         if self.browser.active().status == Status::InvalidAddress
             && let Some(text) = submitted
         {
@@ -628,6 +990,23 @@ impl Ui {
             focus_control(self.controls.address);
         }
         false
+    }
+
+    fn update_preferences(
+        &mut self,
+        change: impl FnOnce(&mut Preferences) -> std::io::Result<()>,
+        saved: &str,
+    ) {
+        match self.profile.as_ref().map(|profile| profile.update(change)) {
+            Some(Ok(preferences)) => {
+                if preferences.large_text != self.preferences.large_text {
+                    self.dpi = 0;
+                }
+                self.preferences = preferences;
+                self.notice = saved.into();
+            }
+            _ => self.notice = "Could not save the local preference or bookmark. Try again.".into(),
+        }
     }
 
     fn close_find(&mut self) {
@@ -685,6 +1064,30 @@ impl Ui {
         );
         set_text(self.controls.heading, heading);
         set_text(self.controls.reader, &content);
+        set_text(self.controls.notice, &self.notice);
+        let bookmarked = tab.page().is_some_and(|page| {
+            self.preferences
+                .bookmarks
+                .iter()
+                .any(|saved| saved.url == page.url)
+        });
+        set_text(
+            self.controls.bookmark,
+            if bookmarked {
+                "★ Saved"
+            } else {
+                "☆ Bookmark"
+            },
+        );
+        set_text(
+            self.controls.large_text,
+            if self.preferences.large_text {
+                "Large reading text: On"
+            } else {
+                "Large reading text: Off"
+            },
+        );
+        set_text(self.controls.panel_status, &self.agent_status);
         set_text(self.controls.status, tab.status.message());
         if let Some(link) = tab.page().and_then(|p| p.document.as_ref()?.links.first()) {
             set_text(self.controls.link, &link.label);
@@ -728,6 +1131,10 @@ impl Ui {
             ),
         );
         unsafe {
+            let _ = EnableWindow(
+                self.controls.bookmark,
+                tab.page().is_some() && tab.consent().is_none(),
+            );
             let _ = EnableWindow(self.controls.back, tab.can_step(-1));
             let _ = EnableWindow(self.controls.forward, tab.can_step(1));
             let _ = EnableWindow(
@@ -896,21 +1303,49 @@ impl Ui {
         place(c.back, 12, 46, 49, 29);
         place(c.forward, 65, 46, 63, 29);
         place(c.reload, 132, 46, 58, 29);
-        place(c.address, 196, 46, width - 208, 29);
+        let compact = width < 670;
+        let utility_width = 287;
+        if compact {
+            place(c.address_label, 14, 88, 66, 22);
+            place(c.address, 78, 83, width - 90, 29);
+        } else {
+            place(c.address_label, 196, 52, 52, 22);
+            place(c.address, 251, 46, width - 251 - utility_width - 5, 29);
+        }
         self.groups[1] = vec![c.back, c.forward, c.reload, c.address];
-        place(c.identity, 14, 89, width - 170, 22);
-        place(c.protection, width - 145, 83, 85, 28);
-        place(c.menu, width - 56, 83, 44, 28);
-        self.groups[1].extend([c.protection, c.menu]);
-        let mut y = 110;
+        place(
+            c.identity,
+            14,
+            if compact { 123 } else { 86 },
+            width - 28,
+            22,
+        );
+        let utility_y = if compact { 147 } else { 46 };
+        let mut utility_x = width - utility_width;
+        for (button, size) in [
+            (c.protection, 83),
+            (c.bookmark, 86),
+            (c.agents, 54),
+            (c.menu, 44),
+        ] {
+            place(button, utility_x, utility_y, size, 29);
+            utility_x += size + 4;
+        }
+        self.groups[1].extend([c.protection, c.bookmark, c.agents, c.menu]);
+        let mut y = if compact { 182 } else { 110 };
+        let panel_top = y;
         let mut reading = Vec::new();
         let tab = self.browser.active();
         let consent = tab.consent().is_some();
+        let panel = self.panel.filter(|_| width >= 790 || !consent);
+        let side_by_side = panel.is_some() && width >= 790;
+        let overlay = panel.is_some() && !side_by_side;
+        let reading_width = width - if side_by_side { 320 } else { 0 };
         if consent {
-            place(c.consent_label, 14, y + 6, width - 28, 22);
-            place(c.exact_url, 14, y + 29, width - 177, 48);
-            place(c.approve, width - 156, y + 29, 73, 28);
-            place(c.cancel, width - 78, y + 29, 64, 28);
+            place(c.consent_label, 14, y + 6, reading_width - 28, 22);
+            place(c.exact_url, 14, y + 29, reading_width - 177, 48);
+            place(c.approve, reading_width - 156, y + 29, 73, 28);
+            place(c.cancel, reading_width - 78, y + 29, 64, 28);
             y += 83;
             self.groups[1].extend([c.exact_url, c.approve, c.cancel]);
         } else {
@@ -919,31 +1354,43 @@ impl Ui {
             }
         }
         if self.protection {
-            place(c.details, 14, y + 4, width - 28, 78);
+            place(c.details, 14, y + 4, reading_width - 28, 68);
             y += 68;
         } else {
             hide(c.details);
         }
-        if self.find && !consent {
-            place(c.find, 14, y, width - 190, 26);
-            place(c.find_count, width - 170, y + 4, 80, 22);
-            place(c.find_close, width - 84, y, 72, 26);
+        if !self.notice.is_empty() {
+            place(c.notice, 14, y, reading_width - 28, 34);
+            y += 34;
+        } else {
+            hide(c.notice);
+        }
+        if self.find && !consent && !overlay {
+            place(c.find_label, 14, y + 4, 80, 22);
+            place(c.find, 99, y, reading_width - 275, 26);
+            place(c.find_count, reading_width - 170, y + 4, 80, 22);
+            place(c.find_close, reading_width - 84, y, 72, 26);
             y += 35;
             reading.extend([c.find, c.find_close]);
         } else {
-            for control in [c.find, c.find_count, c.find_close] {
+            for control in [c.find_label, c.find, c.find_count, c.find_close] {
                 hide(control);
             }
         }
-        if !tab.status.message().is_empty() {
-            place(c.status, 14, y, width - 28, 40);
+        if !overlay && !tab.status.message().is_empty() {
+            place(c.status, 14, y, reading_width - 28, 40);
             y += 42;
         } else {
             hide(c.status);
         }
-        place(c.heading, 14, y, width - 28, 34);
-        place(c.reader, 14, y + 36, width - 28, height - y - 98);
-        reading.push(c.reader);
+        if overlay {
+            hide(c.heading);
+            hide(c.reader);
+        } else {
+            place(c.heading, 14, y, reading_width - 28, 34);
+            place(c.reader, 14, y + 36, reading_width - 28, height - y - 98);
+            reading.push(c.reader);
+        }
         let link = tab.page().and_then(|p| p.document.as_ref()?.links.first());
         let footer = height - 36;
         let recovery = match tab.status {
@@ -952,32 +1399,107 @@ impl Ui {
             Status::Blocked | Status::Unsupported => Some("Open test article"),
             _ => None,
         };
-        if let Some(label) = recovery {
+        if let Some(label) = recovery.filter(|_| !overlay) {
             set_text(c.recover, label);
-            place(c.recover, width - 149, footer, 135, 28);
+            place(c.recover, reading_width - 149, footer, 135, 28);
             reading.push(c.recover);
         } else {
             hide(c.recover);
         }
-        if link.is_some() {
+        if link.is_some() && !overlay {
             place(c.link, 14, footer, 148, 28);
-            place(c.destination, 14, footer - 23, width - 28, 22);
+            place(c.destination, 14, footer - 23, reading_width - 28, 22);
             reading.push(c.link);
         } else {
             hide(c.link);
             hide(c.destination);
         }
-        if tab.page().is_none() && recovery.is_none() && !consent {
+        if tab.page().is_none() && recovery.is_none() && !consent && !overlay {
             place(c.open, 14, footer, 160, 28);
             reading.push(c.open);
         } else {
             hide(c.open);
         }
         self.groups[2] = reading;
+        self.groups[3] = if side_by_side {
+            self.layout_panel(
+                panel,
+                &place,
+                reading_width,
+                panel_top,
+                306,
+                height - panel_top,
+            )
+        } else {
+            self.layout_panel(panel, &place, 14, y, width - 28, height - y)
+        };
         if dpi != self.dpi {
             self.dpi = dpi;
             self.apply_fonts();
         }
+    }
+
+    fn layout_panel(
+        &self,
+        panel: Option<Panel>,
+        place: &impl Fn(HWND, i32, i32, i32, i32),
+        x: i32,
+        y: i32,
+        width: i32,
+        height: i32,
+    ) -> Vec<HWND> {
+        let c = &self.controls;
+        if panel != Some(Panel::Agents) {
+            for control in c
+                .providers
+                .into_iter()
+                .chain([c.local_research, c.panel_status])
+            {
+                hide(control);
+            }
+        }
+        if panel != Some(Panel::Settings) {
+            hide(c.large_text);
+        }
+        let Some(panel) = panel else {
+            for control in [c.panel_heading, c.panel_description, c.panel_close] {
+                hide(control);
+            }
+            return Vec::new();
+        };
+        let (title, description) = match panel {
+            Panel::Settings => ("Settings", "Reading preferences are saved on this device."),
+            Panel::Agents if self.official_handoffs => ("Agents", "Opens in your default browser."),
+            Panel::Agents => (
+                "Agents",
+                "Opens in your default browser.\r\nTest mode previews the destination.",
+            ),
+        };
+        set_text(c.panel_heading, title);
+        set_text(c.panel_description, description);
+        place(c.panel_heading, x, y, width - 74, 33);
+        place(c.panel_close, x + width - 70, y, 70, 28);
+        place(c.panel_description, x, y + 36, width, 42);
+        let mut group = vec![c.panel_close];
+        if panel == Panel::Settings {
+            place(c.large_text, x, y + 79, width, 33);
+            group.push(c.large_text);
+            return group;
+        }
+        let row = ((height - 120) / 6).clamp(28, 40);
+        place(c.local_research, x, y + 78, width, row - 3);
+        for (index, provider) in c.providers.into_iter().enumerate() {
+            place(
+                provider,
+                x,
+                y + 78 + (index as i32 + 1) * row,
+                width,
+                row - 3,
+            );
+            group.push(provider);
+        }
+        place(c.panel_status, x, y + 80 + 6 * row, width, 40);
+        group
     }
 
     fn apply_fonts(&mut self) {
@@ -1001,32 +1523,47 @@ impl Ui {
         };
         let normal = font(10, 400);
         let heading = font(17, 600);
+        let reading = font(if self.preferences.large_text { 13 } else { 10 }, 400);
         let c = &self.controls;
-        let controls = c.tabs.into_iter().chain(c.close_tabs).chain([
-            c.all_tabs,
-            c.new,
-            c.back,
-            c.forward,
-            c.reload,
-            c.address,
-            c.identity,
-            c.status,
-            c.reader,
-            c.open,
-            c.link,
-            c.destination,
-            c.find,
-            c.find_count,
-            c.find_close,
-            c.menu,
-            c.consent_label,
-            c.exact_url,
-            c.approve,
-            c.cancel,
-            c.recover,
-            c.protection,
-            c.details,
-        ]);
+        let controls = c
+            .tabs
+            .into_iter()
+            .chain(c.close_tabs)
+            .chain(c.providers)
+            .chain([
+                c.all_tabs,
+                c.new,
+                c.back,
+                c.forward,
+                c.reload,
+                c.address_label,
+                c.address,
+                c.identity,
+                c.status,
+                c.open,
+                c.link,
+                c.destination,
+                c.find_label,
+                c.find,
+                c.find_count,
+                c.find_close,
+                c.menu,
+                c.consent_label,
+                c.exact_url,
+                c.approve,
+                c.cancel,
+                c.recover,
+                c.protection,
+                c.details,
+                c.bookmark,
+                c.agents,
+                c.panel_description,
+                c.panel_close,
+                c.large_text,
+                c.local_research,
+                c.panel_status,
+                c.notice,
+            ]);
         unsafe {
             for control in controls {
                 SendMessageW(
@@ -1042,11 +1579,25 @@ impl Ui {
                 Some(WPARAM(heading.0 as usize)),
                 Some(LPARAM(1)),
             );
+            SendMessageW(
+                c.panel_heading,
+                WM_SETFONT,
+                Some(WPARAM(heading.0 as usize)),
+                Some(LPARAM(1)),
+            );
+            SendMessageW(
+                c.reader,
+                WM_SETFONT,
+                Some(WPARAM(reading.0 as usize)),
+                Some(LPARAM(1)),
+            );
             let _ = DeleteObject(self.font.into());
             let _ = DeleteObject(self.heading_font.into());
+            let _ = DeleteObject(self.reading_font.into());
         }
         self.font = normal;
         self.heading_font = heading;
+        self.reading_font = reading;
     }
 }
 
@@ -1055,6 +1606,7 @@ impl Drop for Ui {
         unsafe {
             let _ = DeleteObject(self.font.into());
             let _ = DeleteObject(self.heading_font.into());
+            let _ = DeleteObject(self.reading_font.into());
         }
     }
 }
