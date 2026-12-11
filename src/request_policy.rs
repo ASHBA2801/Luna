@@ -23,6 +23,9 @@ pub struct Destination(Url);
 
 impl Destination {
     pub fn parse(value: &str) -> Result<Self, PolicyError> {
+        if value.len() > 8 * 1024 || value.chars().any(char::is_control) {
+            return Err(PolicyError::InvalidDestination);
+        }
         let mut url = Url::parse(value).map_err(|_| PolicyError::InvalidDestination)?;
         if url.scheme() != "https"
             || url.host().is_none()
@@ -32,6 +35,9 @@ impl Destination {
             return Err(PolicyError::InvalidDestination);
         }
         url.set_fragment(None);
+        if url.as_str().len() > 8 * 1024 {
+            return Err(PolicyError::InvalidDestination);
+        }
         Ok(Self(url))
     }
 

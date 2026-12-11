@@ -338,3 +338,137 @@ mod tests {
         ));
     }
 }
+
+#[cfg(all(test, windows))]
+mod tls_tests {
+    use super::*;
+    use std::{
+        io::{BufRead, BufReader, Write},
+        net::TcpListener,
+        thread,
+    };
+
+    #[test]
+    fn synthetic_tls_origins_receive_only_approved_requests_and_no_state() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let peer = listener.local_addr().unwrap();
+        let names = ["one.luna.test", "two.luna.test", "unrelated.test"];
+        let rcgen::CertifiedKey { cert, signing_key } = rcgen::generate_simple_self_signed(
+            names.iter().map(ToString::to_string).collect::<Vec<_>>(),
+        )
+        .unwrap();
+        let key = rustls::pki_types::PrivatePkcs8KeyDer::from(signing_key.serialize_der());
+        let config = Arc::new(
+            rustls::ServerConfig::builder()
+                .with_no_client_auth()
+                .with_single_cert(vec![cert.der().clone()], key.into())
+                .unwrap(),
+        );
+        let root = Certificate::from_der(cert.der()).unwrap();
+        let sibling = format!("https://two.luna.test:{}/final?q=fixture", peer.port());
+        let redirect_response = format!(
+            "HTTP/1.1 302 Found\r\nLocation: {sibling}#local\r\nSet-Cookie: redirect=marker; Domain=luna.test\r\nETag: \"redirect-marker\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        );
+        let standard_response = |body: &str, extra: &str| {
+            format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            )
+        };
+        let responses = [
+            redirect_response,
+            standard_response("<p>same origin</p>", "Set-Cookie: read=marker\r\n"),
+            standard_response(
+                "<p>sibling</p><img src='/tracker'>",
+                "ETag: \"sibling-marker\"\r\n",
+            ),
+            standard_response("<p>unrelated</p>", ""),
+            standard_response("<p>compressed marker</p>", "Content-Encoding: gzip\r\n"),
+            format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n{:x}\r\n{}\r\n0\r\n\r\n",
+                MAX_BODY + 1,
+                "a".repeat(MAX_BODY as usize + 1)
+            ),
+        ];
+        let server = thread::spawn(move || {
+            let mut requests = Vec::new();
+            for response in responses {
+                let (socket, _) = listener.accept().unwrap();
+                socket
+                    .set_read_timeout(Some(Duration::from_secs(5)))
+                    .unwrap();
+                socket
+                    .set_write_timeout(Some(Duration::from_secs(5)))
+                    .unwrap();
+                let mut tls = rustls::StreamOwned::new(
+                    rustls::ServerConnection::new(config.clone()).unwrap(),
+                    socket,
+                );
+                let mut reader = BufReader::new(&mut tls);
+                let mut request = Vec::new();
+                loop {
+                    let mut line = String::new();
+                    assert_ne!(reader.read_line(&mut line).unwrap(), 0);
+                    if line == "\r\n" {
+                        break;
+                    }
+                    request.push(line.trim_end().to_owned());
+                }
+                requests.push(request);
+                tls.write_all(response.as_bytes()).unwrap();
+                tls.flush().unwrap();
+            }
+            requests
+        });
+
+        let destination = |host: &str, path: &str| {
+            Destination::parse(&format!("https://{host}:{}{path}", peer.port())).unwrap()
+        };
+        let start = destination(names[0], "/start");
+        let same_origin = destination(names[0], "/same");
+        let client = pinned_client(&start, peer, std::slice::from_ref(&root)).unwrap();
+        let Outcome::Redirect(target) = fetch_pinned(&client, &start, peer).unwrap() else {
+            panic!("Expected a redirect to return to the caller");
+        };
+        assert_eq!(target.as_str(), sibling);
+        assert!(matches!(
+            fetch_pinned(&client, &same_origin, peer),
+            Ok(Outcome::Document(_))
+        ));
+        let other = destination(names[2], "/read");
+        // An explicit fixture dispatch for the returned target uses a separate
+        // pinned client. There is no resolver or cache shared across origins.
+        for url in [&target, &other] {
+            let client = pinned_client(url, peer, std::slice::from_ref(&root)).unwrap();
+            let Outcome::Document(document) = fetch_pinned(&client, url, peer).unwrap() else {
+                panic!("Expected an approved HTML document");
+            };
+            assert_eq!(document.stripped_active_content, url == &target);
+        }
+        assert!(matches!(
+            fetch_pinned(&client, &destination(names[0], "/encoded"), peer),
+            Err(FetchError::UnsupportedContent)
+        ));
+        assert!(matches!(
+            fetch_pinned(&client, &destination(names[0], "/large"), peer),
+            Err(FetchError::BodyTooLarge)
+        ));
+
+        let requests = server.join().unwrap();
+        let paths = [
+            "/start",
+            "/same",
+            "/final?q=fixture",
+            "/read",
+            "/encoded",
+            "/large",
+        ];
+        let hosts = [names[0], names[0], names[1], names[2], names[0], names[0]];
+        for ((request, path), host) in requests.iter().zip(paths).zip(hosts) {
+            assert_eq!(request[0], format!("GET {path} HTTP/1.1"));
+            assert_eq!(request.len(), 3);
+            assert!(request.contains(&"accept: text/html".into()));
+            assert!(request.contains(&format!("host: {host}:{}", peer.port())));
+        }
+    }
+}

@@ -67,7 +67,7 @@ The planned application-wide resident-memory ceiling is 4,000,000,000 bytes. Low
 
 1. **Phase 0 — engine, privacy and memory:** native fixture and synthetic probes exist. Independent packet and DNS capture, production process isolation, and supported 4 GB measurements remain open.
 2. **Phase 1 — shell and handoffs:** the standalone handoff prototype exists; protected navigation, tabs, state and representative provider workflows remain unfinished.
-3. **Phase 2 — request policy and content:** offline approval and fixture parser boundaries exist; destination and peer validation, redirects, broker enforcement, consent UI and isolation fixtures remain unfinished.
+3. **Phase 2 — request policy and content:** the consent-gated HTTPS broker, bounded reader, and native fixture protections have synthetic coverage. Public navigation and the independent isolation gate remain open. See [Phase 2 evidence](docs/phase-2/evidence.md).
 4. **Phase 3 — memory, tabs and windows:** offline admission and tab lifecycle tests exist; real memory accounting, view unloading, restore, parking and observed reclamation remain unfinished.
 5. **Phase 4 — local research:** integrate and confine an on-device worker, add a cited research loop, cancellation and scheduling.
 6. **Phase 5 — Windows beta:** package and verify installation, memory, privacy, recovery and research quality.

@@ -48,7 +48,7 @@ The Windows fixture shell is available with `cargo run --locked --features fixtu
 
 ## Phase 2. Request policy, content, and consent
 
-**Preparation while Phase 0 is open.** Offline policy components and their synthetic tests may be developed without enabling protected public navigation. They do not close the Phase 0 gate or substitute for broker, UI, process-isolation, or network evidence.
+**Current status.** The consent and broker components, bounded reader, document-scoped links, and native fixture consent and Protection controls are implemented. Public navigation remains disabled while the Phase 0 gate is open. The HTTPS transport can be tested independently through synthetic endpoints. Release TLS trust, production shell integration and cancellation, and independent network and process-isolation evidence remain open. See [Phase 2 evidence](docs/phase-2/evidence.md).
 
 - **2.1 Define approved requests.** Bind each approval to an exact URL, tab, HTTP method, and run where applicable. Expire approvals after use or cancellation and check them immediately before dispatch. Make a typed URL or explicit click authorize that exact document.
 - **2.2 Validate destinations and redirects.** Permit public HTTPS GETs only. Validate the resolved address and actual peer connection against the public-network rules. Require new approval for every changed redirect destination, including same-origin redirects. Display any query string the user is authorizing and strip fragments before sending.
@@ -59,6 +59,8 @@ The Windows fixture shell is available with `cargo run --locked --features fixtu
 - **2.7 Run isolation fixtures.** Check allowed, denied, expired, revoked, and canceled approvals. Exercise tracking attempts, private-address resolutions, same-origin and cross-origin redirects, and clients attempting direct renderer or model network access. Use sibling and unrelated HTTPS sites with synthetic cookie and cache markers to check reads, writes, deletion, and restart behavior.
 
 **Exit gate.** Independent network capture and server logs show only explicitly approved protected document requests. Protected requests carry zero cookie headers. Stale links and cross-partition access fail.
+
+**Gate status.** Open. Synthetic TLS server observations and stale-link checks passed. The broker has no response cache or validators, so protected history is limited to owned in-memory tab records. Independent packet and DNS traces and production process isolation remain required.
 
 ## Phase 3. Memory, tabs, and windows
 

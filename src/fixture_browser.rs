@@ -10,6 +10,7 @@ use url::Url;
 
 use crate::{
     Document,
+    document_links::{DocumentLinks, LinkId},
     request_policy::{Approval, Destination, Scope},
 };
 
@@ -151,6 +152,7 @@ pub struct Tab {
     work: Option<Work>,
     retry: Option<Request>,
     host: String,
+    links: Option<DocumentLinks>,
 }
 
 impl Tab {
@@ -163,6 +165,7 @@ impl Tab {
             work: None,
             retry: None,
             host: String::new(),
+            links: None,
         }
     }
 
@@ -191,7 +194,21 @@ impl Tab {
         self.page().is_some_and(|page| page.document.is_none())
     }
 
+    fn scope(&self) -> Scope {
+        Scope {
+            tab: self.id,
+            run: None,
+        }
+    }
+
+    pub fn link_id(&self, index: usize) -> Option<LinkId> {
+        self.links.as_ref()?.id(index)
+    }
+
     fn reset(&mut self) {
+        self.links = self
+            .page()
+            .and_then(|page| Some(DocumentLinks::new(page.document.as_ref()?, self.scope())));
         self.work = None;
         self.retry = None;
         self.host = self
@@ -309,16 +326,16 @@ impl Browser {
         }
     }
 
-    pub fn follow(&mut self, index: usize) {
-        if let Some(link) = self
-            .active()
-            .page()
-            .and_then(|p| p.document.as_ref()?.links.get(index))
+    pub fn follow(&mut self, id: &LinkId) {
+        let tab = self.active();
+        if let Some(destination) = tab
+            .links
+            .as_ref()
+            .and_then(|links| links.resolve(id, tab.scope()))
         {
-            self.start(link.destination.clone(), false);
+            self.start(destination.url().clone(), false);
         }
     }
-
     pub fn reload(&mut self) {
         if let Some(page) = self.active().page() {
             self.start(page.url.clone(), true);
@@ -492,7 +509,7 @@ mod tests {
         let mut browser = Browser::default();
         assert!(browser.active().page().is_none());
         browser.submit("luna.test");
-        browser.follow(0);
+        browser.follow(&browser.active().link_id(0).unwrap());
         assert_eq!(browser.active().page().unwrap().title, "Field notes");
         assert!(browser.new_tab());
         assert!(browser.active().page().is_none());
@@ -504,6 +521,26 @@ mod tests {
         browser.reload();
         browser.step(1);
         assert_eq!(browser.active().page().unwrap().title, "Field notes");
+    }
+
+    #[test]
+    fn stale_links_fail_after_navigation_and_in_another_tab() {
+        let mut browser = Browser::default();
+        browser.submit("luna.test");
+        let old = browser.active().link_id(0).unwrap();
+        assert!(browser.new_tab());
+        browser.submit("luna.test");
+        let before = browser.counts.dispatched;
+        browser.follow(&old);
+        assert_eq!(browser.counts.dispatched, before);
+        browser.select(0);
+        browser.follow(&old);
+        browser.step(-1);
+        let before = browser.counts.dispatched;
+        browser.follow(&old);
+        assert_eq!(browser.counts.dispatched, before);
+        browser.follow(&browser.active().link_id(0).unwrap());
+        assert_eq!(browser.counts.dispatched, before + 1);
     }
 
     #[test]
@@ -580,7 +617,7 @@ mod tests {
         browser.release();
         assert_eq!(browser.counts.ignored, 2);
         assert_eq!(browser.active().page().unwrap().url.as_str(), HOME);
-        browser.follow(0);
+        browser.follow(&browser.active().link_id(0).unwrap());
         browser.unload();
         let count = browser.counts.dispatched;
         browser.step(-1);

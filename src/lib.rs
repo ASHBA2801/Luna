@@ -4,6 +4,7 @@ use scraper::{ElementRef, Html, Node, Selector};
 use url::Url;
 
 pub mod broker;
+pub mod document_links;
 #[cfg(feature = "fixture-ui")]
 pub mod fixture_browser;
 pub mod memory;
@@ -29,6 +30,7 @@ pub struct Document {
     pub title: String,
     pub lines: Vec<String>,
     pub links: Vec<Link>,
+    pub stripped_active_content: bool,
 }
 
 #[derive(Debug)]
@@ -50,40 +52,58 @@ impl FixtureApproval {
     }
 }
 
-fn visible(element: ElementRef<'_>) -> bool {
-    std::iter::once(element)
-        .chain(element.ancestors().filter_map(ElementRef::wrap))
-        .all(|ancestor| {
-            !ancestor
-                .value()
-                .attrs()
-                .any(|(key, _)| matches!(key, "hidden" | "contenteditable"))
-                && !matches!(
-                    ancestor.value().name(),
-                    "script"
-                        | "style"
-                        | "form"
-                        | "textarea"
-                        | "select"
-                        | "button"
-                        | "iframe"
-                        | "noscript"
-                        | "template"
-                        | "svg"
-                        | "object"
-                        | "audio"
-                        | "video"
-                )
-        })
+fn discarded(element: ElementRef<'_>) -> bool {
+    element
+        .value()
+        .attrs()
+        .any(|(key, _)| matches!(key, "hidden" | "contenteditable"))
+        || matches!(
+            element.value().name(),
+            "script"
+                | "style"
+                | "form"
+                | "input"
+                | "textarea"
+                | "select"
+                | "button"
+                | "iframe"
+                | "frame"
+                | "noscript"
+                | "template"
+                | "svg"
+                | "math"
+                | "object"
+                | "embed"
+                | "audio"
+                | "video"
+                | "img"
+                | "picture"
+                | "link"
+                | "base"
+        )
 }
 
+fn visible(element: ElementRef<'_>) -> bool {
+    !std::iter::once(element)
+        .chain(element.ancestors().filter_map(ElementRef::wrap))
+        .any(discarded)
+}
+
+fn has_active_markup(element: ElementRef<'_>) -> bool {
+    discarded(element)
+        || element.value().attrs().any(|(key, value)| {
+            key.starts_with("on")
+                || matches!(key, "src" | "srcset" | "style" | "ping" | "autofocus")
+                || (key == "http-equiv" && value.eq_ignore_ascii_case("refresh"))
+        })
+}
 fn plain(value: &str) -> String {
     value.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 impl Document {
     /// Reject oversized input before allocating a parser tree. This is also used
-    /// for the fixture; public response and decompression limits remain future work.
+    /// for the fixture; the broker rejects encoded response bodies.
     pub fn parse_bounded(source: &str, base: &Url) -> Result<Self> {
         if source.len() as u64 > MAX_BODY {
             return Err("Document exceeded 64 KiB parser input limit".into());
@@ -117,13 +137,12 @@ impl Document {
             .select(&Selector::parse("a[href]").unwrap())
             .filter(|element| visible(*element))
             .filter_map(|element| {
-                let destination = base.join(element.value().attr("href")?).ok()?;
-                if destination.scheme() != "https"
-                    || !destination.username().is_empty()
-                    || destination.password().is_some()
-                {
-                    return None;
-                }
+                let href = element.value().attr("href")?;
+                let resolved = base.join(href).ok()?;
+                let destination = request_policy::Destination::parse(resolved.as_str())
+                    .ok()?
+                    .url()
+                    .clone();
                 let label = element
                     .descendants()
                     .filter_map(|node| match node.value() {
@@ -141,11 +160,17 @@ impl Document {
                 let label = plain(&label);
                 (!label.is_empty()).then_some(Link { label, destination })
             })
+            .take(256)
             .collect();
         Ok(Self {
             title,
             lines,
             links,
+            stripped_active_content: html
+                .tree
+                .nodes()
+                .filter_map(ElementRef::wrap)
+                .any(has_active_markup),
         })
     }
 
@@ -211,6 +236,7 @@ mod tests {
         .unwrap();
         let html = document.inert_html();
         assert_eq!(document.title, "Luna <protected> fixture");
+        assert!(document.stripped_active_content);
         assert_eq!(document.links.len(), 1);
         assert_eq!(
             document.links[0].destination.as_str(),
@@ -242,6 +268,7 @@ mod tests {
         let rendered = document.inert_html();
         assert!(rendered.contains("&lt;safe&gt;"));
         assert!(rendered.contains("visible &amp; safe"));
+        assert!(document.stripped_active_content);
         assert_eq!(document.links.len(), 1);
         assert_eq!(
             document.links[0].destination.as_str(),

@@ -781,7 +781,9 @@ impl Ui {
                 focus = Some(self.controls.reader);
             }
             Action::Follow => {
-                self.browser.follow(0);
+                if let Some(id) = self.browser.active().link_id(0) {
+                    self.browser.follow(&id);
+                }
                 focus = Some(self.controls.reader);
             }
             Action::Find => {
@@ -1123,7 +1125,16 @@ impl Ui {
                 } else {
                     tab.host()
                 },
-                tab.status.reason(),
+                if tab.status == Status::Ready
+                    && tab
+                        .page()
+                        .and_then(|page| page.document.as_ref())
+                        .is_some_and(|document| document.stripped_active_content)
+                {
+                    "Scripts, automatic loads, and editable content are omitted from the reading view"
+                } else {
+                    tab.status.reason()
+                },
                 counts.dispatched,
                 counts.queries,
                 counts.redirects,
