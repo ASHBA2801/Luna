@@ -46,3 +46,63 @@ This is the append-only record of agent changes in this workspace. Each entry de
 - **Files changed.** Added `src/providers.rs` and `src/bin/luna-handoffs.rs` for a standalone native launcher with fixed official destinations and execution-location labels; local research is shown as unavailable. Updated `src/lib.rs`, `src/window.rs`, and `Cargo.toml` to expose the selection, route native button commands, and call Windows ShellExecute. Updated `architecture.md` and `IMPLEMENTATION_PLAN.md` to record this independent preparation while the Phase 0 gate remains open. Updated `agent log.md` and `agentLog.md` with this checkpoint. Build artifacts under ignored `target/` were regenerated.
 - **Verification.** Using the existing `target/cargo-home` cache, `cargo test --offline --locked` passed two tests, `cargo build --offline --locked --bins` passed, `cargo fmt --check` passed, and `cargo clippy --offline --locked --all-targets -- -D warnings` passed. The first offline attempt with the default Cargo cache failed because dependencies were absent; an online attempt could not reach crates.io. Clippy initially identified a collapsible condition, which was corrected. The URL test verifies the fixed destinations contain no query, fragment, or credentials; code passes no launch parameters or working directory.
 - **Open work.** The window and actual default-browser launches were not interactively tested, and account-specific Codex and plugin workflows remain unverified. The launcher is separate from the future browser shell. Protected navigation, renderer recovery, preferences, bookmarks, and the remaining Phase 1 workflows are not implemented. Phase 0 still requires independent network and DNS capture, production isolation verification, and supported 4 GB hardware measurements before protected browsing proceeds.
+
+## 2026-12-11 · Phase 2.1 offline approval preparation
+
+- **Files changed.** Added `src/request_policy.rs` and exposed it in `src/lib.rs`: HTTPS destination syntax validation, fragment removal, query-preserving scoped approvals, expiration, cancellation, and single-use checks. Updated `architecture.md` and `IMPLEMENTATION_PLAN.md` to identify this offline preparation and preserve the Phase 0 gate. This entry records its own append.
+- **Verification.** `cargo fmt`, `cargo test --offline --locked` (five tests passed), and `cargo clippy --offline --locked --all-targets -- -D warnings` passed using the existing local Cargo cache.
+- **Open work.** This component is not connected to a broker or UI; it does not validate DNS or peers, handle redirects, enforce GET at dispatch, or establish process isolation. Protected public browsing remains disabled. Independent capture and target-hardware checks remain open.
+
+## 2026-12-11 · Phase 2.4 parser input boundary
+
+- **Files changed.** Updated `src/lib.rs` to enforce the existing 64 KiB limit before parsing and added a synthetic hostile-markup regression. Updated `src/spike/webview.rs` to handle the bounded parser's error. This entry records its own append.
+- **Verification.** The first test build failed because the WebView2 probe still called the old parser; its call was updated. `cargo fmt`, `cargo test --offline --locked` (six tests passed), and `cargo clippy --offline --locked --all-targets -- -D warnings` then passed with the local Cargo cache.
+- **Open work.** This is a fixture parser boundary, not a verified public broker or complete sanitizer assessment. Decompression, redirect and peer validation, opaque links, UI and independent isolation fixtures remain unfinished. The Phase 0 and Phase 2 exit gates remain open.
+
+## 2026-12-11 · Phase 3 offline admission foundation
+
+- **Files changed.** Added `src/memory.rs` and exposed it from `src/lib.rs`. The standalone policy checks synthetic whole-app samples, explicit outstanding reservations, Low Memory view and restore concurrency, pressure, and sustained recovery. Updated `architecture.md` and `IMPLEMENTATION_PLAN.md` to identify the preparation and its limitations. This entry records its own append.
+- **Verification.** With the existing local Cargo cache, `cargo fmt`, `cargo test --offline --locked` (nine tests passed), and `cargo clippy --offline --locked --all-targets -- -D warnings` passed.
+- **Open work.** The policy has no process inventory, allocation integration, Windows pressure listener, or real release enforcement. Its threshold is provisional and no 4 GB hardware target has been verified. Earlier browsing and isolation gates remain open.
+
+## 2026-12-11 · Phase 3 offline tab lifecycle foundation
+
+- **Files changed.** Added `src/tabs.rs` and exported it in `src/lib.rs`. This in-memory, single-window model bounds tab records and history, identifies eligible least-recently-focused tabs, retains records after failed restores, and rejects restore results after selection changes, navigation, or closure. Updated `architecture.md` and `IMPLEMENTATION_PLAN.md` to describe the prototype and its integration boundaries. This entry records its own append.
+- **Verification.** `cargo fmt`, `cargo test --offline --locked` (12 tests passed, including a synthetic 50-tab lifecycle and stale completions), and `cargo clippy --offline --locked --all-targets -- -D warnings` passed. The first Clippy run failed on a collapsible conditional and passed after correction.
+- **Open work.** No real tab, document, view, link registry, consent flow, position restoration, process memory measurement, window parking, or disk inspection is connected or verified. The model does not establish that unloading reclaims RAM. Earlier privacy and target-device gates remain open.
+
+## 2026-12-11 · Project README
+
+- **Files changed.** Added `README.md` with the project status, requirements, build and prototype instructions, intended privacy and memory design, phase roadmap, open gates, and links to authoritative documentation. This entry records its own append.
+- **Verification.** Reviewed commands against `Cargo.toml`, the native fixture executable and verification script, and project documentation. README links were checked locally. No code changed; runtime checks were not rerun.
+- **Open work.** The existing Phase 0–3 gates and integration work remain open as described in the plan and preceding entries.
+
+## 2026-12-11 · Phase 1 browser UI implementation plan
+
+- **Files changed.** Added `docs/browser-ui-implementation-plan.md` with the Windows layout, browser references, keyboard and consent behavior, milestone dependencies, and manual acceptance checklist. Updated `IMPLEMENTATION_PLAN.md` to link to it and allow UI development against bundled fixtures while the Phase 0 gate is open. This entry records its own append.
+- **Verification.** Checked the official Chrome, Brave, Firefox, and Edge references, resolved local plan links, and checked Markdown tables, fences, and whitespace. `git diff --check` passed. This batch changed documentation only. Runtime checks were not rerun.
+- **Open work.** Implement the native fixture shell and run its keyboard, mouse, scaling, accessibility, and recovery scenarios. Live protected navigation awaits Phase 0 evidence and the applicable Phase 2 broker checks.
+
+## 2026-12-11 · Browser UI A · Windows fixture shell
+
+- **Files changed.** Added the opt-in `fixture-ui` Cargo feature and `src/bin/luna-ui.rs`, `src/fixture_browser.rs`, `src/fixture_ui.rs`, `fixtures/ui-article.html`, and `fixtures/ui-notes.html`. Updated `src/lib.rs` and `src/window.rs` to expose the fixture shell and support filtered native input. Added the existing `README.md` and `docs/browser-ui-implementation-plan.md` drafts to version control. Updated `IMPLEMENTATION_PLAN.md` and `architecture.md` with the offline shell boundary. This entry records its own append.
+- **Verification.** The first build exposed Win32 API binding differences, which were fixed. `cargo fmt`, `cargo test --offline --locked --features fixture-ui` (14 tests), and `git diff --check` passed. Manual Windows input and build evidence are tracked in the next stage.
+- **Open work.** Add scripted consent and navigation recovery, local controls and handoffs, and capture Windows acceptance evidence. The production connection remains gated.
+
+## 2026-12-11 · Browser UI B · Repeatable fixture QA
+
+- **Files changed.** Updated `src/fixture_browser.rs` and `src/fixture_ui.rs` with query and changed-destination confirmations, scripted blocking, failures, unsupported content, Stop and late-result checks, simulated unloading and restore, protection counts, and test commands. Added `docs/browser-ui/verify-fixture.ps1` and updated `docs/browser-ui-implementation-plan.md` with launch instructions and evidence. Generated cropped screenshots and loopback verification files under ignored `evidence/`. This entry records its own append.
+- **Verification.** Locked offline build, 16 tests, formatting, and Clippy passed during the stage. The first Windows harness run reached Find and history, then missed a menu action because its pointer coordinates were not DPI-aware. The corrected run passed the keyboard and pointer sequence at DPI 120 on Windows 26H2 build 26300.10248. It observed zero canceled target dispatches, one approved query dispatch, one approved redirect-target dispatch, and two dropped late results. The existing HTTPS smoke recorded exactly one approved GET and no unexpected headers.
+- **Open work.** Narrator, high contrast, first-use participant, remaining DPI runs, and the Phase 0 and Phase 2 production evidence remain open.
+
+## 2026-12-11 · Browser UI D · Local controls and provider handoffs
+
+- **Files changed.** Added `src/fixture_profile.rs` for bounded local preferences and explicit bookmarks with atomic replacement. Updated `src/fixture_ui.rs` and `src/fixture_browser.rs` with the bookmark and settings actions, responsive Agents panel, native accessibility labels, and stable tab-scoped command handling. Updated `src/window.rs` and `src/bin/luna-handoffs.rs` to share the fixed Windows launcher. Updated `src/lib.rs`, `Cargo.toml`, and new `build.rs` for the profile module, accessibility bindings, and native Windows visual styles. Updated `README.md`, `IMPLEMENTATION_PLAN.md`, `architecture.md`, `docs/browser-ui-implementation-plan.md`, and `docs/browser-ui/verify-fixture.ps1`. Generated local test profiles, screenshots, and build outputs under ignored `evidence/` and `target/`. This entry records its own append.
+- **Verification.** The locked offline build, default suite (12 tests), fixture suite (16 tests), Clippy with warnings denied, formatting, and whitespace checks passed. The final desktop run at DPI 120 passed narrow consent, keyboard and pointer navigation, panel focus, disabled Local research, preview handoff, and profile restart. The saved bookmark re-entered query consent, while the previous session cleared. Windows Active Accessibility returned the address and reader names. The PowerShell UI Automation client did not return the custom edit names. The separate real handoff check confirmed Windows accepted the fixed ChatGPT URL after the harness waited for window layout.
+- **Open work.** Milestone C remains gated by Phase 0 isolation and 4 GB hardware evidence and the applicable Phase 2 production broker verification. Narrator, high contrast, additional DPI runs, unprompted first use, and account workflows remain pending.
+
+## 2026-12-11 · Consolidate agent history
+
+- **Files changed.** Merged all distinct entries into `agentLog.md`, removed `agent log.md`, and updated `AGENTS.md` and `README.md` to point to the canonical log. This entry records its own append.
+- **Verification.** Compared entries after normalizing line endings and retained the original Phase 0–1 history and subsequent entries.
+- **Open work.** Phase 2 implementation and release evidence are tracked below.

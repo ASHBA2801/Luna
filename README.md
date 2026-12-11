@@ -1,4 +1,4 @@
-﻿# Luna
+# Luna
 
 Luna is a Windows-first Rust prototype for a protected reading browser and an on-device research agent. Its intended design separates trusted browser controls, an authorized request broker, an inert reading view, and isolated workers. Official provider workflows open separately in their supported clients.
 
@@ -12,7 +12,7 @@ Luna is a Windows-first Rust prototype for a protected reading browser and an on
 - Synthetic WebView2 profile and recovery probes and an AppContainer/Job Object worker probe. WebView2 is limited to experimentation; the native reader is the provisional fallback.
 - Offline request approval and parser-boundary preparation, plus standalone memory admission and in-memory tab lifecycle models. These are not connected to a production broker, live tabs, or operating-system pressure events.
 
-Read [the implementation plan](IMPLEMENTATION_PLAN.md) for phase tasks and exit gates, [the architecture](architecture.md) for the intended boundaries and privacy rules, and [the agent log](agent%20log.md) for actual changes and verification. [Phase 0 evidence](docs/phase-0/evidence.md) contains the detailed measurements and limitations. [agentLog.md](agentLog.md) preserves earlier checkpoints; the required ongoing log is `agent log.md`.
+Read [the implementation plan](IMPLEMENTATION_PLAN.md) for phase tasks and exit gates, [the architecture](architecture.md) for the intended boundaries and privacy rules, and [the agent log](agentLog.md) for actual changes and verification. [Phase 0 evidence](docs/phase-0/evidence.md) contains the detailed measurements and limitations.
 
 ## Requirements
 
@@ -75,4 +75,4 @@ The planned application-wide resident-memory ceiling is 4,000,000,000 bytes. Low
 
 ## Working on the project
 
-Follow [AGENTS.md](AGENTS.md): read `agent log.md` before exploring the workspace, consult the relevant plan and architecture sections, and append a record for every coherent batch of changes. Update the architecture or plan when their stated boundaries or phase gates change. Keep protected content, credentials, and sensitive paths out of the log. Planned verification must remain distinct from checks that actually passed.
+Follow [AGENTS.md](AGENTS.md): read `agentLog.md` before exploring the workspace, consult the relevant plan and architecture sections, and append a record for every coherent batch of changes. Update the architecture or plan when their stated boundaries or phase gates change. Keep protected content, credentials, and sensitive paths out of the log. Planned verification must remain distinct from checks that actually passed.
