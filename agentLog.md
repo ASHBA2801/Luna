@@ -106,3 +106,9 @@ This is the append-only record of agent changes in this workspace. Each entry de
 - **Files changed.** Merged all distinct entries into `agentLog.md`, removed `agent log.md`, and updated `AGENTS.md` and `README.md` to point to the canonical log. This entry records its own append.
 - **Verification.** Compared entries after normalizing line endings and retained the original Phase 0–1 history and subsequent entries.
 - **Open work.** Phase 2 implementation and release evidence are tracked below.
+
+## 2026-12-11 · Phase 2 broker transport
+
+- **Files changed.** Added `src/broker.rs`, extended `src/request_policy.rs` with a non-consuming check, reused the pinned HTTPS transport for the fixed loopback fixture through `src/lib.rs`, and updated `architecture.md`. This entry records its own append.
+- **Verification.** Passed the 19-test fixture-enabled library suite, locked offline binary build, and Clippy with warnings denied after correcting one IPv4 match style lint. The native loopback TLS smoke observed exactly one GET and zero unexpected headers. The synthetic checks covered mixed public and private DNS answers, changed redirects, and cancellation before transport.
+- **Open work.** The broker has no public shell entry point. Release trust configuration, redirect and body coverage over real TLS fixtures, independent HTTP and DNS traces, and protected renderer and model process isolation remain open.

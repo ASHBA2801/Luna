@@ -1,10 +1,9 @@
 use std::error::Error;
-use std::io::Read;
-use std::time::Duration;
 
 use scraper::{ElementRef, Html, Node, Selector};
 use url::Url;
 
+pub mod broker;
 #[cfg(feature = "fixture-ui")]
 pub mod fixture_browser;
 pub mod memory;
@@ -47,40 +46,7 @@ impl FixtureApproval {
     }
 
     pub fn fetch(self, fixture_root_der: &[u8]) -> Result<Document> {
-        let cert = reqwest::Certificate::from_der(fixture_root_der)?;
-        let client = reqwest::blocking::Client::builder()
-            .no_proxy()
-            .redirect(reqwest::redirect::Policy::none())
-            .tls_built_in_root_certs(false)
-            .add_root_certificate(cert)
-            .timeout(Duration::from_secs(5))
-            .build()?;
-        let mut response = client
-            .get(FIXTURE_URL)
-            .header("Accept", "text/html")
-            .send()?;
-        if response.status() != reqwest::StatusCode::OK
-            || response.remote_addr() != Some("127.0.0.1:37443".parse()?)
-            || response.headers().contains_key("content-encoding")
-            || !response
-                .headers()
-                .get("content-type")
-                .and_then(|value| value.to_str().ok())
-                .is_some_and(|value| value.split(';').next() == Some("text/html"))
-        {
-            return Err(
-                "Expected an uncompressed HTML response from the exact fixture peer".into(),
-            );
-        }
-        let mut body = Vec::new();
-        response
-            .by_ref()
-            .take(MAX_BODY + 1)
-            .read_to_end(&mut body)?;
-        if body.len() as u64 > MAX_BODY {
-            return Err("Fixture document exceeded 64 KiB".into());
-        }
-        Document::parse_bounded(std::str::from_utf8(&body)?, &Url::parse(FIXTURE_URL)?)
+        broker::fetch_fixture(fixture_root_der).map_err(|error| error.reason().into())
     }
 }
 

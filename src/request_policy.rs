@@ -35,6 +35,10 @@ impl Destination {
         Ok(Self(url))
     }
 
+    pub(crate) fn url(&self) -> &Url {
+        &self.0
+    }
+
     /// Includes the query: trusted UI must show this exact value before approval.
     pub fn as_str(&self) -> &str {
         self.0.as_str()
@@ -83,6 +87,17 @@ impl Approval {
         scope: Scope,
         now: Instant,
     ) -> Result<(), PolicyError> {
+        self.check(destination, scope, now)?;
+        self.state = State::Used;
+        Ok(())
+    }
+
+    pub(crate) fn check(
+        &self,
+        destination: &Destination,
+        scope: Scope,
+        now: Instant,
+    ) -> Result<(), PolicyError> {
         match self.state {
             State::Cancelled => return Err(PolicyError::Cancelled),
             State::Used => return Err(PolicyError::AlreadyUsed),
@@ -94,7 +109,6 @@ impl Approval {
         if self.scope != scope || &self.destination != destination {
             return Err(PolicyError::Mismatch);
         }
-        self.state = State::Used;
         Ok(())
     }
 }

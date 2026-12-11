@@ -1,4 +1,4 @@
-﻿# Browser Architecture
+# Browser Architecture
 
 The Windows-first browser uses a Rust host and an isolated reading surface. This document defines the intended system and its boundaries. See [the implementation plan](IMPLEMENTATION_PLAN.md) for sequencing and release gates. The architecture remains a design until the relevant checks run on Windows.
 
@@ -94,7 +94,7 @@ Use Tauri 2 and WebView2 for app chrome and the locally generated reading surfac
 
 The spike favors a native Windows text reader as the provisional fallback. Its trusted Win32 shell and Rust broker run in one process. The host converts bounded records to plain text for a read-only native control. The control has no web runtime, link dispatch, profile, or navigation callbacks. The fixture broker is restricted to the exact synthetic loopback HTTPS URL and uses an ephemeral trust certificate. The production broker's public destination policy and process-boundary checks remain gate requirements.
 
-An offline request-policy component prepares single-use, tab- and run-scoped HTTPS destination approvals with expiration and cancellation. It has no network capability and is not connected to the fixture or a production broker. URL syntax validation alone does not establish that DNS answers or a connected peer are public. Public navigation remains disabled pending the documented gates.
+The request broker consumes one exact HTTPS GET approval scoped to the tab and run. It checks consent before DNS resolution and again before dispatch. A dedicated resolver pins one approved public address and refuses other connector lookups. After dispatch the broker compares the reported peer with the pinned address before accepting the response. Redirects return a destination for a fresh approval. The native loopback smoke uses the same transport with its fixed synthetic endpoint and certificate through a separate fixture entry point. Public browsing has no active shell entry point, and release trust roots and production isolation remain unverified.
 
 The Windows `luna-ui` executable is an opt-in development shell. A trusted Win32 view maps controls to typed commands. Its fixture controller owns blank tabs, bounded session history, and bundled inert documents. The view renders the active document in native controls. The controller exercises the exact approval primitive against simulated dispatches. The fixture address field dispatches only local scenarios and has no connection to the loopback transport or production broker.
 
