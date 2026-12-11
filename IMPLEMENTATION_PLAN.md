@@ -30,6 +30,8 @@ The first six phases retain the provisional **7–11 week** estimate for a solo 
 
 **Exit gate.** A fixture visibly renders with only the approved request. Process isolation, disk cleanup, and measured memory behavior support the chosen engine or verified fallback.
 
+**2026-12-11 status.** [Phase 0 evidence](docs/phase-0/evidence.md) records the native HTTPS fixture, WebView2 profile recovery, worker confinement probe, and memory measurements. The native reader is the provisional fallback. The exit gate remains open pending independent packet and DNS capture, production process-boundary verification, and memory and inference measurements on a supported 4 GB laptop. Phase 1 remains gated by this evidence. The beta estimate stays provisional until the target-hardware and containment checks establish the scope of the fallback.
+
 ## Phase 1. Browser shell and official handoffs
 
 - **1.1 Build trusted chrome.** Add the address bar, back, forward, reload, tab strip, window controls, and Agents panel. Keep privileged commands scoped to the local trusted interface.

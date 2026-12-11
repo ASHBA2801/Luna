@@ -51,6 +51,7 @@ fn main() -> luna_phase_zero::Result<()> {
         )?;
         let _ = ShowWindow(hwnd, SW_SHOW);
         if smoke {
+            log_native_memory("native_shell")?;
             PostMessageW(Some(approve), BM_CLICK, WPARAM(0), LPARAM(0))?;
         }
         window::message_loop(|message| {
@@ -74,6 +75,9 @@ fn main() -> luna_phase_zero::Result<()> {
                     "Native reading control displayed the approved fixture and {} link(s)",
                     document.links.len()
                 );
+                if smoke {
+                    log_native_memory("native_shell_and_broker_after_load")?;
+                }
                 Ok(())
             })();
             if let Err(error) = &result {
@@ -86,6 +90,28 @@ fn main() -> luna_phase_zero::Result<()> {
         DestroyWindow(hwnd)?;
     }
     outcome.unwrap_or(Ok(()))
+}
+
+#[cfg(windows)]
+fn log_native_memory(stage: &str) -> windows::core::Result<()> {
+    use windows::Win32::System::ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX};
+    use windows::Win32::System::Threading::GetCurrentProcess;
+
+    let mut counters = PROCESS_MEMORY_COUNTERS_EX::default();
+    let size = size_of_val(&counters) as u32;
+    counters.cb = size;
+    unsafe {
+        GetProcessMemoryInfo(
+            GetCurrentProcess(),
+            (&mut counters as *mut PROCESS_MEMORY_COUNTERS_EX).cast(),
+            size,
+        )?;
+    }
+    println!(
+        "{stage}: working_bytes={} peak_working_bytes={} private_bytes={}",
+        counters.WorkingSetSize, counters.PeakWorkingSetSize, counters.PrivateUsage
+    );
+    Ok(())
 }
 
 #[cfg(not(windows))]

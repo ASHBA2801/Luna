@@ -90,6 +90,12 @@ Protected browsing is the default for manual tabs and mandatory for agent tasks.
 
 Use Tauri 2 and WebView2 for app chrome and the locally generated reading surface. Use `webview2-com` for Windows-specific browser controls, `tokio` for the agent loop, and `serde` for shared types. Evaluate llama.cpp with a local GGUF model in the restricted inference worker. The Rust request broker and HTML parser own document retrieval and extraction. Keep the reading surface behind a small interface so it can switch to native text rendering if WebView2 isolation fails the spike. [Tauri architecture](https://github.com/tauri-apps/tauri) · [WebView2 Rust bindings](https://docs.rs/webview2-com/latest/webview2_com/) · [Servo embedding guide](https://book.servo.org/embedding/overview.html) · [llama.cpp model guide](https://github.com/ggml-org/llama.cpp/blob/master/docs/models.md)
 
+### Phase 0 implementation and engine status
+
+The spike favors a native Windows text reader as the provisional fallback. Its trusted Win32 shell and Rust broker run in one process. The host converts bounded records to plain text for a read-only native control. The control has no web runtime, link dispatch, profile, or navigation callbacks. The fixture broker is restricted to the exact synthetic loopback HTTPS URL and uses an ephemeral trust certificate. The production broker's public destination policy and process-boundary checks remain gate requirements.
+
+The separate WebView2 probe receives a compiled synthetic document. Its interception and CSP constrain document resources. The runtime's own network activity still requires independent measurement and OS-level containment. Its disposable InPrivate profile wrote files and was removed after runtime exit and following a restart. The synthetic AppContainer and Job Object probe measures worker and child behavior independently of WebView2. It provides evidence for the worker design, while the inference engine and external network boundary still need verification. [Phase 0 evidence](docs/phase-0/evidence.md)
+
 ## RAM management and tab unloading
 
 ### Memory budgets and enforcement

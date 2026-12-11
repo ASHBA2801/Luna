@@ -300,10 +300,10 @@ impl Drop for ProbeCopy {
 
 pub fn run() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    if let [mode, port] = args.as_slice() {
-        if mode == "--worker" || mode == "--child" {
-            std::process::exit(worker(port.parse()?, mode == "--worker").err().unwrap_or(0));
-        }
+    if let [mode, port] = args.as_slice()
+        && (mode == "--worker" || mode == "--child")
+    {
+        std::process::exit(worker(port.parse()?, mode == "--worker").err().unwrap_or(0));
     }
     if !args.is_empty() {
         return Err("Usage: luna-worker-probe".into());
