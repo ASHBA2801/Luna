@@ -53,6 +53,12 @@ After the first usable build, add drag reordering, reopen-closed-tab within the 
 
 ## Manual acceptance checklist
 
+Run the offline fixture build from the repository root with `cargo run --locked --features fixture-ui --bin luna-ui`. The local New tab lists the test addresses. Menu also opens any scenario, unloads the current page, adds 50 test tabs, and releases queued results. Protection displays simulated dispatch, query, redirect-target and ignored-result counts without query values.
+
+On an unlocked desktop, build with `cargo build --locked --features fixture-ui --bins` and run `powershell -NoProfile -File docs/browser-ui/verify-fixture.ps1`. The harness uses keyboard and pointer input and saves cropped fixture-window captures under `evidence/browser-ui/`. Keep the fixture window in the foreground while it runs. Run the separate HTTPS boundary check with `powershell -NoProfile -File docs/phase-0/verify-native.ps1`.
+
+**2026-12-11 fixture evidence.** On Windows 26H2 build 26300.10248 at 125% scaling (DPI 120), the harness passed keyboard and pointer checks for tab overflow, address editing, linked documents, Find, retained and evicted history, query and redirect consent, Stop, late completion and recovery. It captured normal and narrow windows. Canceled query and redirect targets each recorded zero dispatches. Approved query and redirect targets each recorded one dispatch. Two late results were ignored. The separate HTTPS smoke recorded one approved loopback GET with no unexpected headers. Narrator, high contrast, unprompted first use, and the 100%, 150%, and 200% matrix remain pending.
+
 Record the build, Windows version, DPI, test route, expected and actual result, and any accessibility issue. Run the fixture matrix before each browser shell handoff. Use a typical laptop window and a narrow snapped window at 100%, 150%, and 200% scaling. Treat these as planned tests until evidence is recorded.
 
 | Scenario | Steps and expected result |

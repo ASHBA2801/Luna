@@ -14,7 +14,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, Result, w};
 
-use crate::fixture_browser::{Browser, HOME, MAX_ADDRESS, display_destination};
+use crate::fixture_browser::{Browser, HOME, MAX_ADDRESS, SCENARIOS, Status, display_destination};
 use crate::window::{self, wide};
 
 const RELAYOUT: u32 = WM_APP + 3;
@@ -32,6 +32,12 @@ const FIND_CLOSE: usize = 127;
 const OPEN: usize = 128;
 const LINK: usize = 129;
 const READER: usize = 130;
+const MENU: usize = 131;
+const CONTINUE: usize = 132;
+const CANCEL: usize = 133;
+const EXACT_URL: usize = 134;
+const RECOVER: usize = 135;
+const PROTECTION: usize = 136;
 
 #[derive(Clone, Copy)]
 enum Action {
@@ -50,6 +56,11 @@ enum Action {
     FindNext(bool),
     FindClose,
     AllTabs,
+    Menu,
+    Approve,
+    Cancel,
+    Recover,
+    Protection,
 }
 
 pub fn run() -> crate::Result<()> {
@@ -109,7 +120,7 @@ unsafe extern "system" fn procedure(
                 let dpi = GetDpiForWindow(hwnd).max(96) as i32;
                 limits.ptMinTrackSize = POINT {
                     x: 320 * dpi / 96,
-                    y: 290 * dpi / 96,
+                    y: 360 * dpi / 96,
                 };
                 LRESULT(0)
             }
@@ -141,6 +152,14 @@ struct Controls {
     find: HWND,
     find_count: HWND,
     find_close: HWND,
+    menu: HWND,
+    consent_label: HWND,
+    exact_url: HWND,
+    approve: HWND,
+    cancel: HWND,
+    recover: HWND,
+    protection: HWND,
+    details: HWND,
 }
 
 fn control(
@@ -152,7 +171,7 @@ fn control(
 ) -> Result<HWND> {
     unsafe {
         CreateWindowExW(
-            if matches!(id, ADDRESS | FIND | READER) {
+            if matches!(id, ADDRESS | FIND | READER | EXACT_URL) {
                 WS_EX_CLIENTEDGE
             } else {
                 WINDOW_EX_STYLE::default()
@@ -226,6 +245,22 @@ impl Controls {
             find: edit(FIND, ES_AUTOHSCROLL)?,
             find_count: label("")?,
             find_close: button(FIND_CLOSE, "Close Find")?,
+            menu: button(MENU, "Menu")?,
+            consent_label: label("")?,
+            exact_url: control(
+                hwnd,
+                w!("EDIT"),
+                "",
+                WS_TABSTOP
+                    | WS_VSCROLL
+                    | WINDOW_STYLE((ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL) as u32),
+                EXACT_URL,
+            )?,
+            approve: button(CONTINUE, "Continue")?,
+            cancel: button(CANCEL, "Cancel")?,
+            recover: button(RECOVER, "Retry")?,
+            protection: button(PROTECTION, "Protection")?,
+            details: label("")?,
         })
     }
 }
@@ -243,6 +278,8 @@ struct Ui {
     last_query: String,
     match_index: usize,
     find_return: HWND,
+    consent_return: HWND,
+    protection: bool,
 }
 
 impl Ui {
@@ -282,6 +319,8 @@ impl Ui {
             last_query: String::new(),
             match_index: 0,
             find_return: HWND::default(),
+            consent_return: HWND::default(),
+            protection: false,
         })
     }
 
@@ -324,6 +363,11 @@ impl Ui {
             LINK => Action::Follow,
             FIND_CLOSE => Action::FindClose,
             ALL_TABS => Action::AllTabs,
+            MENU => Action::Menu,
+            CONTINUE => Action::Approve,
+            CANCEL => Action::Cancel,
+            RECOVER => Action::Recover,
+            PROTECTION => Action::Protection,
             TAB..=106 => Action::Select(*self.tabs.get(id - TAB)?),
             CLOSE_TAB..=116 => Action::Close(*self.tabs.get(id - CLOSE_TAB)?),
             _ => return None,
@@ -389,7 +433,8 @@ impl Ui {
             }
             VK_LEFT | VK_RIGHT
                 if self.groups[0].contains(&focus)
-                    || (self.groups[1].contains(&focus) && focus != self.controls.address) =>
+                    || (self.groups[1].contains(&focus)
+                        && ![self.controls.address, self.controls.exact_url].contains(&focus)) =>
             {
                 let group = usize::from(!self.groups[0].contains(&focus));
                 let targets = self.groups[group]
@@ -409,6 +454,7 @@ impl Ui {
                         self.controls.address,
                         self.controls.find,
                         self.controls.reader,
+                        self.controls.exact_url,
                     ]
                     .contains(&focus) =>
             unsafe {
@@ -421,6 +467,9 @@ impl Ui {
 
     fn act(&mut self, action: Action) -> bool {
         let mut focus = None;
+        let before = unsafe { GetFocus() };
+        let had_consent = self.browser.active().consent().is_some();
+        let mut submitted = None;
         match action {
             Action::Address => {
                 self.focus_address();
@@ -445,13 +494,32 @@ impl Ui {
                 focus = Some(self.controls.address);
             }
             Action::Step(direction) => self.browser.step(direction),
-            Action::Submit => self.browser.submit(&get_text(self.controls.address)),
-            Action::Reload => self.browser.reload(),
-            Action::Escape => {
-                if self.find {
-                    self.close_find();
+            Action::Submit => {
+                let address = get_text(self.controls.address);
+                self.browser.submit(&address);
+                submitted = Some(address);
+            }
+            Action::Reload => {
+                if self.browser.active().status == Status::Loading {
+                    self.browser.cancel();
                 } else {
+                    self.browser.reload();
+                }
+            }
+            Action::Escape => {
+                if had_consent {
+                    return self.act(Action::Cancel);
+                }
+                let address = self.browser.active().page().map_or("", |p| p.url.as_str());
+                if get_text(self.controls.address) != address {
                     self.reset_address();
+                } else if self.browser.active().status == Status::Loading {
+                    self.browser.cancel();
+                    self.render();
+                } else if self.protection {
+                    return self.act(Action::Protection);
+                } else if self.find {
+                    self.close_find();
                 }
                 return false;
             }
@@ -493,16 +561,71 @@ impl Ui {
                     self.controls.all_tabs,
                     entries,
                     Some(self.browser.selected + 1),
+                    true,
                 ) {
                     self.browser.select(id - 1);
                 } else {
                     return false;
                 }
             }
+            Action::Menu => {
+                let mut entries = vec![(1, "&New tab"), (2, "Open &50 test tabs")];
+                if self.browser.active().page().is_some() {
+                    entries.push((3, "&Unload current page"));
+                }
+                if self.browser.has_delayed() {
+                    entries.push((4, "&Release delayed result"));
+                }
+                entries.extend(
+                    SCENARIOS
+                        .iter()
+                        .enumerate()
+                        .map(|(idx, (name, _))| (idx + 10, *name)),
+                );
+                match popup(self.controls.menu, entries, None, false) {
+                    Some(1) => return self.act(Action::New),
+                    Some(2) => while self.browser.tabs.len() < 50 && self.browser.new_tab() {},
+                    Some(3) => self.browser.unload(),
+                    Some(4) => self.browser.release(),
+                    Some(id) if id >= 10 => self.browser.submit(SCENARIOS[id - 10].1),
+                    _ => return false,
+                }
+            }
+            Action::Approve => self.browser.approve(),
+            Action::Cancel => self.browser.cancel(),
+            Action::Recover => match self.browser.active().status {
+                Status::Unloaded => self.browser.reload(),
+                Status::Failed | Status::Canceled => self.browser.retry(),
+                _ => self.browser.submit(HOME),
+            },
+            Action::Protection => {
+                self.protection = !self.protection;
+                focus = Some(self.controls.protection);
+            }
+        }
+        let consent = self.browser.active().consent().is_some();
+        if consent && (!had_consent || matches!(action, Action::Approve)) {
+            if !had_consent {
+                self.consent_return = before;
+            }
+            focus = Some(self.controls.cancel);
+        } else if had_consent && !consent && matches!(action, Action::Approve | Action::Cancel) {
+            focus = Some(self.consent_return);
         }
         self.render();
+        if self.browser.active().status == Status::InvalidAddress
+            && let Some(text) = submitted
+        {
+            set_text(self.controls.address, &text);
+        }
         if let Some(control) = focus {
-            focus_control(control);
+            focus_control(if available(control) {
+                control
+            } else {
+                self.controls.address
+            });
+        } else if !available(unsafe { GetFocus() }) {
+            focus_control(self.controls.address);
         }
         false
     }
@@ -540,19 +663,77 @@ impl Ui {
         let tab = self.browser.active();
         self.reset_address();
         let (heading, content) = tab.page().map_or_else(
-            || ("New tab", format!("Enter {HOME} in the address bar or choose Open test pages.\r\n\r\nThe reader uses bundled documents in Test mode.")),
-            |p| (p.title.as_str(), p.document.lines.join("\r\n\r\n")),
+            || {
+                let list = SCENARIOS
+                    .map(|(label, url)| format!("{label}\r\n{url}"))
+                    .join("\r\n\r\n");
+                (
+                    "New tab",
+                    format!(
+                        "Open the bundled article or choose a test page from Menu.\r\n\r\n{list}"
+                    ),
+                )
+            },
+            |p| {
+                (
+                    p.title.as_str(),
+                    p.document
+                        .as_ref()
+                        .map_or_else(String::new, |doc| doc.lines.join("\r\n\r\n")),
+                )
+            },
         );
         set_text(self.controls.heading, heading);
         set_text(self.controls.reader, &content);
         set_text(self.controls.status, tab.status.message());
-        if let Some(link) = tab.page().and_then(|p| p.document.links.first()) {
+        if let Some(link) = tab.page().and_then(|p| p.document.as_ref()?.links.first()) {
             set_text(self.controls.link, &link.label);
         }
+        if let Some((url, redirected)) = tab.consent() {
+            set_text(
+                self.controls.consent_label,
+                if redirected {
+                    "Confirm the changed destination"
+                } else {
+                    "Confirm this address and query"
+                },
+            );
+            set_text(self.controls.exact_url, url.as_str());
+        } else {
+            set_text(self.controls.exact_url, "");
+        }
+        set_text(
+            self.controls.reload,
+            if tab.status == Status::Loading {
+                "Stop"
+            } else {
+                "Reload"
+            },
+        );
+        let counts = &self.browser.counts;
+        set_text(
+            self.controls.details,
+            &format!(
+                "Host  {}\r\n{}\r\nSimulated dispatches  {}  ·  Queries  {}  ·  Redirect targets  {}  ·  Ignored results  {}",
+                if tab.host().is_empty() {
+                    "—"
+                } else {
+                    tab.host()
+                },
+                tab.status.reason(),
+                counts.dispatched,
+                counts.queries,
+                counts.redirects,
+                counts.ignored
+            ),
+        );
         unsafe {
             let _ = EnableWindow(self.controls.back, tab.can_step(-1));
             let _ = EnableWindow(self.controls.forward, tab.can_step(1));
-            let _ = EnableWindow(self.controls.reload, tab.page().is_some());
+            let _ = EnableWindow(
+                self.controls.reload,
+                tab.page().is_some() || tab.status == Status::Loading,
+            );
         }
         self.layout();
         if self.find {
@@ -570,7 +751,7 @@ impl Ui {
             .browser
             .active()
             .page()
-            .and_then(|p| p.document.links.first());
+            .and_then(|p| p.document.as_ref()?.links.first());
         let preview = link
             .filter(|_| hovered || focus == self.controls.link)
             .map_or_else(String::new, |link| display_destination(&link.destination));
@@ -663,10 +844,16 @@ impl Ui {
             let (button, close) = (c.tabs[slot], c.close_tabs[slot]);
             if let Some(&index) = self.tabs.get(slot) {
                 let x = 12 + slot as i32 * tab_width;
-                let title = self.browser.tabs[index]
-                    .page()
-                    .map_or("New tab", |p| p.title.as_str());
-                set_text(button, title);
+                let tab = &self.browser.tabs[index];
+                let title = tab.page().map_or("New tab", |p| p.title.as_str());
+                let state = if tab.status == Status::Loading {
+                    "Loading · "
+                } else if tab.needs_restore() {
+                    "Unloaded · "
+                } else {
+                    ""
+                };
+                set_text(button, &format!("{state}{title}"));
                 unsafe {
                     SendMessageW(
                         button,
@@ -711,10 +898,33 @@ impl Ui {
         place(c.reload, 132, 46, 58, 29);
         place(c.address, 196, 46, width - 208, 29);
         self.groups[1] = vec![c.back, c.forward, c.reload, c.address];
-        place(c.identity, 14, 84, width - 28, 21);
+        place(c.identity, 14, 89, width - 170, 22);
+        place(c.protection, width - 145, 83, 85, 28);
+        place(c.menu, width - 56, 83, 44, 28);
+        self.groups[1].extend([c.protection, c.menu]);
         let mut y = 110;
         let mut reading = Vec::new();
-        if self.find {
+        let tab = self.browser.active();
+        let consent = tab.consent().is_some();
+        if consent {
+            place(c.consent_label, 14, y + 6, width - 28, 22);
+            place(c.exact_url, 14, y + 29, width - 177, 48);
+            place(c.approve, width - 156, y + 29, 73, 28);
+            place(c.cancel, width - 78, y + 29, 64, 28);
+            y += 83;
+            self.groups[1].extend([c.exact_url, c.approve, c.cancel]);
+        } else {
+            for control in [c.consent_label, c.exact_url, c.approve, c.cancel] {
+                hide(control);
+            }
+        }
+        if self.protection {
+            place(c.details, 14, y + 4, width - 28, 78);
+            y += 68;
+        } else {
+            hide(c.details);
+        }
+        if self.find && !consent {
             place(c.find, 14, y, width - 190, 26);
             place(c.find_count, width - 170, y + 4, 80, 22);
             place(c.find_close, width - 84, y, 72, 26);
@@ -725,31 +935,43 @@ impl Ui {
                 hide(control);
             }
         }
-        if !self.browser.active().status.message().is_empty() {
+        if !tab.status.message().is_empty() {
             place(c.status, 14, y, width - 28, 40);
             y += 42;
         } else {
             hide(c.status);
         }
         place(c.heading, 14, y, width - 28, 34);
-        place(c.reader, 14, y + 36, width - 28, height - y - 87);
+        place(c.reader, 14, y + 36, width - 28, height - y - 98);
         reading.push(c.reader);
-        if self.browser.active().page().is_some() {
-            hide(c.open);
-            place(c.link, 14, (height - 42).max(y + 38), 160, 28);
-            place(
-                c.destination,
-                182,
-                (height - 37).max(y + 43),
-                width - 196,
-                26,
-            );
+        let link = tab.page().and_then(|p| p.document.as_ref()?.links.first());
+        let footer = height - 36;
+        let recovery = match tab.status {
+            Status::Unloaded => Some("Reload to restore"),
+            Status::Failed | Status::Canceled => Some("Retry"),
+            Status::Blocked | Status::Unsupported => Some("Open test article"),
+            _ => None,
+        };
+        if let Some(label) = recovery {
+            set_text(c.recover, label);
+            place(c.recover, width - 149, footer, 135, 28);
+            reading.push(c.recover);
+        } else {
+            hide(c.recover);
+        }
+        if link.is_some() {
+            place(c.link, 14, footer, 148, 28);
+            place(c.destination, 14, footer - 23, width - 28, 22);
             reading.push(c.link);
         } else {
             hide(c.link);
             hide(c.destination);
-            place(c.open, 14, (height - 42).max(y + 38), 160, 28);
+        }
+        if tab.page().is_none() && recovery.is_none() && !consent {
+            place(c.open, 14, footer, 160, 28);
             reading.push(c.open);
+        } else {
+            hide(c.open);
         }
         self.groups[2] = reading;
         if dpi != self.dpi {
@@ -796,6 +1018,14 @@ impl Ui {
             c.find,
             c.find_count,
             c.find_close,
+            c.menu,
+            c.consent_label,
+            c.exact_url,
+            c.approve,
+            c.cancel,
+            c.recover,
+            c.protection,
+            c.details,
         ]);
         unsafe {
             for control in controls {
@@ -888,6 +1118,7 @@ fn popup<'a>(
     anchor: HWND,
     entries: impl IntoIterator<Item = (usize, &'a str)>,
     selected: Option<usize>,
+    literal: bool,
 ) -> Option<usize> {
     unsafe {
         let menu = CreatePopupMenu().ok()?;
@@ -898,12 +1129,12 @@ fn popup<'a>(
                 } else {
                     MENU_ITEM_FLAGS::default()
                 };
-            let _ = AppendMenuW(
-                menu,
-                flags,
-                id,
-                PCWSTR(wide(&label.replace('&', "&&")).as_ptr()),
-            );
+            let label = if literal {
+                label.replace('&', "&&")
+            } else {
+                label.to_owned()
+            };
+            let _ = AppendMenuW(menu, flags, id, PCWSTR(wide(&label).as_ptr()));
         }
         let mut point = POINT::default();
         let mut bounds = RECT::default();
