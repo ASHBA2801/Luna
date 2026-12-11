@@ -5,7 +5,18 @@ use std::time::Duration;
 use scraper::{ElementRef, Html, Node, Selector};
 use url::Url;
 
+#[cfg(feature = "fixture-ui")]
+pub mod fixture_browser;
+pub mod memory;
 pub mod providers;
+pub mod request_policy;
+pub mod tabs;
+
+#[cfg(all(windows, feature = "fixture-ui"))]
+pub mod fixture_ui;
+
+#[cfg(all(windows, feature = "fixture-ui"))]
+mod fixture_profile;
 
 #[cfg(windows)]
 pub mod window;
@@ -69,10 +80,7 @@ impl FixtureApproval {
         if body.len() as u64 > MAX_BODY {
             return Err("Fixture document exceeded 64 KiB".into());
         }
-        Ok(Document::parse(
-            std::str::from_utf8(&body)?,
-            &Url::parse(FIXTURE_URL)?,
-        ))
+        Document::parse_bounded(std::str::from_utf8(&body)?, &Url::parse(FIXTURE_URL)?)
     }
 }
 
@@ -108,7 +116,12 @@ fn plain(value: &str) -> String {
 }
 
 impl Document {
-    pub fn parse(source: &str, base: &Url) -> Self {
+    /// Reject oversized input before allocating a parser tree. This is also used
+    /// for the fixture; public response and decompression limits remain future work.
+    pub fn parse_bounded(source: &str, base: &Url) -> Result<Self> {
+        if source.len() as u64 > MAX_BODY {
+            return Err("Document exceeded 64 KiB parser input limit".into());
+        }
         let html = Html::parse_document(source);
         let title = html
             .select(&Selector::parse("head title").unwrap())
@@ -163,18 +176,18 @@ impl Document {
                 (!label.is_empty()).then_some(Link { label, destination })
             })
             .collect();
-        Self {
+        Ok(Self {
             title,
             lines,
             links,
-        }
+        })
     }
 
     pub fn native_text(&self) -> String {
         let links = self
             .links
             .iter()
-            .map(|link| format!("{} — {}", link.label, link.destination))
+            .map(|link| format!("{} Ã¢â‚¬â€ {}", link.label, link.destination))
             .collect::<Vec<_>>();
         format!(
             "{}\r\n\r\n{}\r\n\r\n{}",
@@ -225,10 +238,11 @@ mod tests {
 
     #[test]
     fn fixture_is_reduced_to_inert_records() {
-        let document = Document::parse(
+        let document = Document::parse_bounded(
             include_str!("../fixtures/reading.html"),
             &Url::parse(FIXTURE_URL).unwrap(),
-        );
+        )
+        .unwrap();
         let html = document.inert_html();
         assert_eq!(document.title, "Luna <protected> fixture");
         assert_eq!(document.links.len(), 1);
@@ -248,6 +262,34 @@ mod tests {
             "http-equiv=refresh",
         ] {
             assert!(!html.contains(forbidden), "unexpected {forbidden}");
+        }
+    }
+
+    #[test]
+    fn rejects_large_inputs_and_discards_active_or_editable_content() {
+        let base = Url::parse("https://example.com/").unwrap();
+        assert!(Document::parse_bounded(&"x".repeat(MAX_BODY as usize + 1), &base).is_err());
+        let document = Document::parse_bounded(
+            r#"<title>&lt;safe&gt;</title><p>visible &amp; safe</p><div contenteditable>private edit</div><form>form text</form><script>evil()</script><iframe src="https://tracker.test">frame</iframe><a href="https://user:pw@example.com/">bad</a><a href="/ok?q=1">good</a>"#,
+            &base,
+        ).unwrap();
+        let rendered = document.inert_html();
+        assert!(rendered.contains("&lt;safe&gt;"));
+        assert!(rendered.contains("visible &amp; safe"));
+        assert_eq!(document.links.len(), 1);
+        assert_eq!(
+            document.links[0].destination.as_str(),
+            "https://example.com/ok?q=1"
+        );
+        for forbidden in [
+            "private edit",
+            "form text",
+            "evil()",
+            "tracker.test",
+            "href=",
+            "src=",
+        ] {
+            assert!(!rendered.contains(forbidden), "unexpected {forbidden}");
         }
     }
 }

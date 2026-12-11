@@ -1,4 +1,4 @@
-# Rust Agentic Browser Implementation Plan
+﻿# Rust Agentic Browser Implementation Plan
 
 Build a Windows-first protected browser with a Rust host, an isolated reading view, and an on-device research agent. Ship official ChatGPT, Codex, plugin, and Google Antigravity handoffs with the first release. Treat local and embedded provider integrations as follow-up phases.
 
@@ -8,17 +8,17 @@ Build a Windows-first protected browser with a Rust host, an isolated reading vi
 
 | Phase | Estimate | Deliverable |
 | --- | --- | --- |
-| 0. Engine, privacy, and memory spike | 3–5 days | A visible protected reading fixture and measured engine decision |
+| 0. Engine, privacy, and memory spike | 3â€“5 days | A visible protected reading fixture and measured engine decision |
 | 1. Browser shell and official handoffs | 1 week | Manual protected navigation and official provider launchers |
-| 2. Request policy, content, and consent | 2–3 weeks | Verified exact-request authorization and protected data isolation |
-| 3. Memory, tabs, and windows | 1–2 weeks | RAM admission, background unloading, and on-demand restoration |
-| 4. Local research and agent scheduling | 1–2 weeks | Cited research with cancellation and memory-aware multi-window scheduling |
-| 5. Windows beta and release verification | 1–2 weeks | Installer and release evidence on supported Windows machines |
+| 2. Request policy, content, and consent | 2â€“3 weeks | Verified exact-request authorization and protected data isolation |
+| 3. Memory, tabs, and windows | 1â€“2 weeks | RAM admission, background unloading, and on-demand restoration |
+| 4. Local research and agent scheduling | 1â€“2 weeks | Cited research with cancellation and memory-aware multi-window scheduling |
+| 5. Windows beta and release verification | 1â€“2 weeks | Installer and release evidence on supported Windows machines |
 | 6. Local Codex panel | Estimate after Windows spike | Verified integration with the local Codex runtime |
 | 7. Signed-in provider tabs | Estimate after compatibility spike | Optional provider tabs that satisfy the interactive browsing gates |
 | 8. Optional provider adapters | Estimate per experiment | Isolated composer, Antigravity ACP, and controlled excerpt sharing if verified |
 
-The first six phases retain the provisional **7–11 week** estimate for a solo full-time beta. Re-estimate after Phase 0 if network isolation or memory measurements require replacing the reader or shell. Phase 6 follows the beta. Phases 7 and 8 can be evaluated independently after the protected browser baseline is established.
+The first six phases retain the provisional **7â€“11 week** estimate for a solo full-time beta. Re-estimate after Phase 0 if network isolation or memory measurements require replacing the reader or shell. Phase 6 follows the beta. Phases 7 and 8 can be evaluated independently after the protected browser baseline is established.
 
 ## Phase 0. Engine, privacy, and memory spike
 
@@ -34,9 +34,11 @@ The first six phases retain the provisional **7–11 week** estimate for a solo 
 
 ## Phase 1. Browser shell and official handoffs
 
-**Preparation while Phase 0 is open.** The standalone official handoff prototype may be developed and tested independently; it does not enable protected browsing or satisfy the Phase 0 exit gate. The protected browser shell and navigation remain gated on that evidence.
+**Preparation while Phase 0 is open.** Develop the browser layout, keyboard commands, and manual test experience against bundled fixtures, and exercise the standalone official handoff prototype independently. [Browser UI implementation plan](docs/browser-ui-implementation-plan.md) defines the interface, sequence, and manual acceptance tests. Production protected navigation still requires the Phase 0 evidence and the applicable Phase 2 broker and policy checks before it is enabled.
 
-- **1.1 Build trusted chrome.** Add the address bar, back, forward, reload, tab strip, window controls, and Agents panel. Keep privileged commands scoped to the local trusted interface.
+The Windows fixture shell is available with `cargo run --locked --features fixture-ui --bin luna-ui`. It starts with a blank tab, reads two bundled pages, and exercises consent, cancellation, and restore without network access or a test certificate. Its local profile stores explicit bookmarks and a reading-text preference. Agents previews fixed official destinations, with an explicit launch mode for the default-browser handoff check. [Fixture acceptance and evidence](docs/browser-ui-implementation-plan.md#manual-acceptance-checklist)
+
+- **1.1 Build trusted chrome.** Put a horizontal tab strip above the navigation toolbar and address bar. Add standard Windows window controls, familiar browser shortcuts, a Protection panel, and a collapsible Agents panel. Verify keyboard and mouse flows in the fixture shell before connecting the production broker. Keep privileged commands scoped to the local trusted interface.
 - **1.2 Connect manual navigation.** Route typed addresses and clicked links through the Rust controller. Show loading, failed, blocked, and unsupported page states. Use session-only history and reuse a retained document when available.
 - **1.3 Manage local browser state.** Implement preferences and explicit bookmarks. Disable password autosave and autofill. Give each protected session independent state and handle renderer failure without losing its compact tab records.
 - **1.4 Add provider launchers.** Offer Local research, ChatGPT, Codex Cloud, ChatGPT plugins, Google Antigravity, and a ChatGPT usage link. Open fixed official destinations in the system browser, label the expected execution location, and show the supported desktop fallback where required. Launch arguments carry only the official destination.
@@ -45,6 +47,8 @@ The first six phases retain the provisional **7–11 week** estimate for a solo 
 **Exit gate.** Users can browse a supported public page, recover from a renderer failure, and open provider workflows without leaking current tab content, query values, credentials, or workspace paths.
 
 ## Phase 2. Request policy, content, and consent
+
+**Preparation while Phase 0 is open.** Offline policy components and their synthetic tests may be developed without enabling protected public navigation. They do not close the Phase 0 gate or substitute for broker, UI, process-isolation, or network evidence.
 
 - **2.1 Define approved requests.** Bind each approval to an exact URL, tab, HTTP method, and run where applicable. Expire approvals after use or cancellation and check them immediately before dispatch. Make a typed URL or explicit click authorize that exact document.
 - **2.2 Validate destinations and redirects.** Permit public HTTPS GETs only. Validate the resolved address and actual peer connection against the public-network rules. Require new approval for every changed redirect destination, including same-origin redirects. Display any query string the user is authorizing and strip fragments before sending.
@@ -57,6 +61,8 @@ The first six phases retain the provisional **7–11 week** estimate for a solo 
 **Exit gate.** Independent network capture and server logs show only explicitly approved protected document requests. Protected requests carry zero cookie headers. Stale links and cross-partition access fail.
 
 ## Phase 3. Memory, tabs, and windows
+
+**Offline preparation while earlier gates remain open.** The standalone admission policy can be exercised with synthetic measurements and does not enable protected browsing. Its initial Low Memory ceiling is a provisional test threshold, not evidence that release targets have been met. An offline single-window tab lifecycle model exercises bounded records, eviction selection, and stale restore rejection. Integration with complete process inventory, real allocations, operating-system pressure signals, and a protected tab shell remains gated and unverified.
 
 - **3.1 Measure app-owned memory.** Track the shell, broker, WebView2, model, and future provider subprocesses as one budget. Deduplicate process IDs and track resident working set and private commit independently. Use independent traces for verification and apply OS commit limits where Phase 0 verified coverage.
 - **3.2 Admit work before allocating.** Reserve memory for views, network buffers, parsed documents, restores, and workers. Bound caches, parser allocations, request concurrency, and history. Queue or decline work that cannot fit under the **4 GB app-wide ceiling**.
@@ -118,3 +124,5 @@ The first six phases retain the provisional **7–11 week** estimate for a solo 
 ## Later work
 
 Use beta evidence to prioritize richer reading layouts and additional platforms. Revisit Chromium Embedded Framework or Servo only when product requirements or measured engine limits justify the change. Treat full interactive browsing and manual sign-in as separate releases with verified request-level consent for active content.
+
+
