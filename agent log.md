@@ -35,3 +35,27 @@
 - **Files changed.** Added `src/providers.rs` and `src/bin/luna-handoffs.rs` for a standalone native launcher with fixed official destinations and execution-location labels; local research is shown as unavailable. Updated `src/lib.rs`, `src/window.rs`, and `Cargo.toml` to expose the selection, route native button commands, and call Windows ShellExecute. Updated `architecture.md` and `IMPLEMENTATION_PLAN.md` to record this independent preparation while the Phase 0 gate remains open. Updated `agent log.md` and `agentLog.md` with this checkpoint. Build artifacts under ignored `target/` were regenerated.
 - **Verification.** Using the existing `target/cargo-home` cache, `cargo test --offline --locked` passed two tests, `cargo build --offline --locked --bins` passed, `cargo fmt --check` passed, and `cargo clippy --offline --locked --all-targets -- -D warnings` passed. The first offline attempt with the default Cargo cache failed because dependencies were absent; an online attempt could not reach crates.io. Clippy initially identified a collapsible condition, which was corrected. The URL test verifies the fixed destinations contain no query, fragment, or credentials; code passes no launch parameters or working directory.
 - **Open work.** The window and actual default-browser launches were not interactively tested, and account-specific Codex and plugin workflows remain unverified. The launcher is separate from the future browser shell. Protected navigation, renderer recovery, preferences, bookmarks, and the remaining Phase 1 workflows are not implemented. Phase 0 still requires independent network and DNS capture, production isolation verification, and supported 4 GB hardware measurements before protected browsing proceeds.
+
+## 2026-12-11 · Phase 2.1 offline approval preparation
+
+- **Files changed.** Added `src/request_policy.rs` and exposed it in `src/lib.rs`: HTTPS destination syntax validation, fragment removal, query-preserving scoped approvals, expiration, cancellation, and single-use checks. Updated `architecture.md` and `IMPLEMENTATION_PLAN.md` to identify this offline preparation and preserve the Phase 0 gate. This entry records its own append.
+- **Verification.** `cargo fmt`, `cargo test --offline --locked` (five tests passed), and `cargo clippy --offline --locked --all-targets -- -D warnings` passed using the existing local Cargo cache.
+- **Open work.** This component is not connected to a broker or UI; it does not validate DNS or peers, handle redirects, enforce GET at dispatch, or establish process isolation. Protected public browsing remains disabled. Independent capture and target-hardware checks remain open.
+
+## 2026-12-11 · Phase 2.4 parser input boundary
+
+- **Files changed.** Updated `src/lib.rs` to enforce the existing 64 KiB limit before parsing and added a synthetic hostile-markup regression. Updated `src/spike/webview.rs` to handle the bounded parser's error. This entry records its own append.
+- **Verification.** The first test build failed because the WebView2 probe still called the old parser; its call was updated. `cargo fmt`, `cargo test --offline --locked` (six tests passed), and `cargo clippy --offline --locked --all-targets -- -D warnings` then passed with the local Cargo cache.
+- **Open work.** This is a fixture parser boundary, not a verified public broker or complete sanitizer assessment. Decompression, redirect and peer validation, opaque links, UI and independent isolation fixtures remain unfinished. The Phase 0 and Phase 2 exit gates remain open.
+
+## 2026-12-11 · Phase 3 offline admission foundation
+
+- **Files changed.** Added `src/memory.rs` and exposed it from `src/lib.rs`. The standalone policy checks synthetic whole-app samples, explicit outstanding reservations, Low Memory view and restore concurrency, pressure, and sustained recovery. Updated `architecture.md` and `IMPLEMENTATION_PLAN.md` to identify the preparation and its limitations. This entry records its own append.
+- **Verification.** With the existing local Cargo cache, `cargo fmt`, `cargo test --offline --locked` (nine tests passed), and `cargo clippy --offline --locked --all-targets -- -D warnings` passed.
+- **Open work.** The policy has no process inventory, allocation integration, Windows pressure listener, or real release enforcement. Its threshold is provisional and no 4 GB hardware target has been verified. Earlier browsing and isolation gates remain open.
+
+## 2026-12-11 · Phase 3 offline tab lifecycle foundation
+
+- **Files changed.** Added `src/tabs.rs` and exported it in `src/lib.rs`. This in-memory, single-window model bounds tab records and history, identifies eligible least-recently-focused tabs, retains records after failed restores, and rejects restore results after selection changes, navigation, or closure. Updated `architecture.md` and `IMPLEMENTATION_PLAN.md` to describe the prototype and its integration boundaries. This entry records its own append.
+- **Verification.** `cargo fmt`, `cargo test --offline --locked` (12 tests passed, including a synthetic 50-tab lifecycle and stale completions), and `cargo clippy --offline --locked --all-targets -- -D warnings` passed. The first Clippy run failed on a collapsible conditional and passed after correction.
+- **Open work.** No real tab, document, view, link registry, consent flow, position restoration, process memory measurement, window parking, or disk inspection is connected or verified. The model does not establish that unloading reclaims RAM. Earlier privacy and target-device gates remain open.
