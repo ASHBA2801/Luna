@@ -96,6 +96,8 @@ The spike favors a native Windows text reader as the provisional fallback. Its t
 
 An offline request-policy component prepares single-use, tab- and run-scoped HTTPS destination approvals with expiration and cancellation. It has no network capability and is not connected to the fixture or a production broker. URL syntax validation alone does not establish that DNS answers or a connected peer are public. Public navigation remains disabled pending the documented gates.
 
+The Windows `luna-ui` executable is an opt-in development shell. A trusted Win32 view maps controls to typed commands. Its fixture controller owns blank tabs, bounded session history, and bundled inert documents. The view renders the active document in native controls. The fixture address field dispatches only local scenarios and has no connection to the loopback transport or production broker.
+
 The separate WebView2 probe receives a compiled synthetic document. Its interception and CSP constrain document resources. The runtime's own network activity still requires independent measurement and OS-level containment. Its disposable InPrivate profile wrote files and was removed after runtime exit and following a restart. The synthetic AppContainer and Job Object probe measures worker and child behavior independently of WebView2. It provides evidence for the worker design, while the inference engine and external network boundary still need verification. [Phase 0 evidence](docs/phase-0/evidence.md)
 
 ## RAM management and tab unloading

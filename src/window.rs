@@ -18,15 +18,31 @@ pub fn wide(value: &str) -> Vec<u16> {
 }
 
 pub fn create(title: &str) -> windows::core::Result<HWND> {
+    create_host(
+        title,
+        w!("LunaPhaseZero"),
+        Some(procedure),
+        WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
+        (740, 460),
+    )
+}
+
+pub fn create_host(
+    title: &str,
+    class_name: PCWSTR,
+    callback: WNDPROC,
+    style: WINDOW_STYLE,
+    size: (i32, i32),
+) -> windows::core::Result<HWND> {
     let title = wide(title);
     unsafe {
         let instance = HINSTANCE(GetModuleHandleW(None)?.0);
         let class = WNDCLASSW {
-            lpfnWndProc: Some(procedure),
+            lpfnWndProc: callback,
             hInstance: instance,
             hCursor: LoadCursorW(None, IDC_ARROW)?,
             hbrBackground: windows::Win32::Graphics::Gdi::HBRUSH(6 as _),
-            lpszClassName: w!("LunaPhaseZero"),
+            lpszClassName: class_name,
             ..Default::default()
         };
         if RegisterClassW(&class) == 0 && GetLastError() != ERROR_CLASS_ALREADY_EXISTS {
@@ -36,11 +52,11 @@ pub fn create(title: &str) -> windows::core::Result<HWND> {
             WINDOW_EX_STYLE::default(),
             class.lpszClassName,
             PCWSTR(title.as_ptr()),
-            WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
+            style,
             CW_USEDEFAULT,
             CW_USEDEFAULT,
-            740,
-            460,
+            size.0,
+            size.1,
             None,
             None,
             Some(instance),
@@ -81,15 +97,24 @@ unsafe extern "system" fn procedure(
 }
 
 pub fn message_loop(mut handle: impl FnMut(&MSG) -> bool) -> windows::core::Result<()> {
+    message_loop_filtered(|message| handle(message).then_some(true))
+}
+
+pub fn message_loop_filtered(
+    mut handle: impl FnMut(&MSG) -> Option<bool>,
+) -> windows::core::Result<()> {
     let mut message = MSG::default();
     loop {
         match unsafe { GetMessageW(&mut message, None, 0, 0).0 } {
             -1 => return Err(windows::core::Error::from_thread()),
             0 => return Ok(()),
-            _ if handle(&message) => return Ok(()),
-            _ => unsafe {
-                let _ = TranslateMessage(&message);
-                DispatchMessageW(&message);
+            _ => match handle(&message) {
+                Some(true) => return Ok(()),
+                Some(false) => (),
+                None => unsafe {
+                    let _ = TranslateMessage(&message);
+                    DispatchMessageW(&message);
+                },
             },
         }
     }

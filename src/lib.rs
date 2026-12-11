@@ -5,10 +5,15 @@ use std::time::Duration;
 use scraper::{ElementRef, Html, Node, Selector};
 use url::Url;
 
+#[cfg(feature = "fixture-ui")]
+pub mod fixture_browser;
 pub mod memory;
 pub mod providers;
 pub mod request_policy;
 pub mod tabs;
+
+#[cfg(all(windows, feature = "fixture-ui"))]
+pub mod fixture_ui;
 
 #[cfg(windows)]
 pub mod window;

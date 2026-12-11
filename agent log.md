@@ -59,3 +59,22 @@
 - **Files changed.** Added `src/tabs.rs` and exported it in `src/lib.rs`. This in-memory, single-window model bounds tab records and history, identifies eligible least-recently-focused tabs, retains records after failed restores, and rejects restore results after selection changes, navigation, or closure. Updated `architecture.md` and `IMPLEMENTATION_PLAN.md` to describe the prototype and its integration boundaries. This entry records its own append.
 - **Verification.** `cargo fmt`, `cargo test --offline --locked` (12 tests passed, including a synthetic 50-tab lifecycle and stale completions), and `cargo clippy --offline --locked --all-targets -- -D warnings` passed. The first Clippy run failed on a collapsible conditional and passed after correction.
 - **Open work.** No real tab, document, view, link registry, consent flow, position restoration, process memory measurement, window parking, or disk inspection is connected or verified. The model does not establish that unloading reclaims RAM. Earlier privacy and target-device gates remain open.
+
+## 2026-12-11 · Project README
+
+- **Files changed.** Added `README.md` with the project status, requirements, build and prototype instructions, intended privacy and memory design, phase roadmap, open gates, and links to authoritative documentation. This entry records its own append.
+- **Verification.** Reviewed commands against `Cargo.toml`, the native fixture executable and verification script, and project documentation. README links were checked locally. No code changed; runtime checks were not rerun.
+- **Open work.** The existing Phase 0–3 gates and integration work remain open as described in the plan and preceding entries.
+
+
+## 2026-12-11 · Phase 1 browser UI implementation plan
+
+- **Files changed.** Added `docs/browser-ui-implementation-plan.md` with the Windows layout, browser references, keyboard and consent behavior, milestone dependencies, and manual acceptance checklist. Updated `IMPLEMENTATION_PLAN.md` to link to it and allow UI development against bundled fixtures while the Phase 0 gate is open. This entry records its own append.
+- **Verification.** Checked the official Chrome, Brave, Firefox, and Edge references, resolved local plan links, and checked Markdown tables, fences, and whitespace. `git diff --check` passed. This batch changed documentation only. Runtime checks were not rerun.
+- **Open work.** Implement the native fixture shell and run its keyboard, mouse, scaling, accessibility, and recovery scenarios. Live protected navigation awaits Phase 0 evidence and the applicable Phase 2 broker checks.
+
+## 2026-12-11 · Browser UI A · Windows fixture shell
+
+- **Files changed.** Added the opt-in `fixture-ui` Cargo feature and `src/bin/luna-ui.rs`, `src/fixture_browser.rs`, `src/fixture_ui.rs`, `fixtures/ui-article.html`, and `fixtures/ui-notes.html`. Updated `src/lib.rs` and `src/window.rs` to expose the fixture shell and support filtered native input. Added the existing `README.md` and `docs/browser-ui-implementation-plan.md` drafts to version control. Updated `IMPLEMENTATION_PLAN.md` and `architecture.md` with the offline shell boundary. This entry records its own append.
+- **Verification.** The first build exposed Win32 API binding differences, which were fixed. `cargo fmt`, `cargo test --offline --locked --features fixture-ui` (14 tests), and `git diff --check` passed. Manual Windows input and build evidence are tracked in the next stage.
+- **Open work.** Add scripted consent and navigation recovery, local controls and handoffs, and capture Windows acceptance evidence. The production connection remains gated.

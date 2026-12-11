@@ -34,9 +34,11 @@ The first six phases retain the provisional **7â€“11 week** estimate for a 
 
 ## Phase 1. Browser shell and official handoffs
 
-**Preparation while Phase 0 is open.** The standalone official handoff prototype may be developed and tested independently; it does not enable protected browsing or satisfy the Phase 0 exit gate. The protected browser shell and navigation remain gated on that evidence.
+**Preparation while Phase 0 is open.** Develop the browser layout, keyboard commands, and manual test experience against bundled fixtures, and exercise the standalone official handoff prototype independently. [Browser UI implementation plan](docs/browser-ui-implementation-plan.md) defines the interface, sequence, and manual acceptance tests. Production protected navigation still requires the Phase 0 evidence and the applicable Phase 2 broker and policy checks before it is enabled.
 
-- **1.1 Build trusted chrome.** Add the address bar, back, forward, reload, tab strip, window controls, and Agents panel. Keep privileged commands scoped to the local trusted interface.
+The Windows fixture shell is available with `cargo run --locked --features fixture-ui --bin luna-ui`. It starts with a blank tab and can read two bundled pages without network access or a test certificate.
+
+- **1.1 Build trusted chrome.** Put a horizontal tab strip above the navigation toolbar and address bar. Add standard Windows window controls, familiar browser shortcuts, a Protection panel, and a collapsible Agents panel. Verify keyboard and mouse flows in the fixture shell before connecting the production broker. Keep privileged commands scoped to the local trusted interface.
 - **1.2 Connect manual navigation.** Route typed addresses and clicked links through the Rust controller. Show loading, failed, blocked, and unsupported page states. Use session-only history and reuse a retained document when available.
 - **1.3 Manage local browser state.** Implement preferences and explicit bookmarks. Disable password autosave and autofill. Give each protected session independent state and handle renderer failure without losing its compact tab records.
 - **1.4 Add provider launchers.** Offer Local research, ChatGPT, Codex Cloud, ChatGPT plugins, Google Antigravity, and a ChatGPT usage link. Open fixed official destinations in the system browser, label the expected execution location, and show the supported desktop fallback where required. Launch arguments carry only the official destination.
