@@ -7,6 +7,7 @@ use windows::core::{PCWSTR, w};
 
 pub const APPROVE_ID: usize = 1;
 pub const APPROVE_MESSAGE: u32 = WM_APP + 1;
+pub const COMMAND_MESSAGE: u32 = WM_APP + 2;
 
 pub fn wide(value: &str) -> Vec<u16> {
     value
@@ -58,6 +59,15 @@ unsafe extern "system" fn procedure(
         match message {
             WM_COMMAND if wparam.0 == APPROVE_ID => {
                 let _ = PostMessageW(Some(hwnd), APPROVE_MESSAGE, WPARAM(0), LPARAM(0));
+                LRESULT(0)
+            }
+            WM_COMMAND if lparam.0 != 0 && wparam.0 >> 16 == 0 => {
+                let _ = PostMessageW(
+                    Some(hwnd),
+                    COMMAND_MESSAGE,
+                    WPARAM(wparam.0 & 0xffff),
+                    LPARAM(0),
+                );
                 LRESULT(0)
             }
             WM_CLOSE => {

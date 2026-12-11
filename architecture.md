@@ -138,6 +138,8 @@ Trusted app UI ──> Rust request policy ──> request broker ──> approv
 
 Add an **Agents** panel with **Local research**, **ChatGPT**, **Codex**, **ChatGPT plugins**, and **Google Antigravity**. Label each route with where the interface opens and where the task runs. Local research is the default for protected pages. The first release opens official web destinations in the user's default browser. Keeping the entire experience in this browser window is a separate release milestone.
 
+The preliminary `luna-handoffs` Windows executable is a standalone native launcher while the Phase 0 gate remains open. Its fixed provider selection passes only the selected official URL to Windows, with no launch parameters or protected state. It does not provide protected browsing or local research; the later browser shell must integrate these handoffs under the same boundary.
+
 | Workflow | First supported route | What to verify |
 | --- | --- | --- |
 | ChatGPT and ordinary plugin tasks | Open [ChatGPT](https://chatgpt.com/) or the [Plugins directory](https://chatgpt.com/plugins). Use supported plugins in Chat or Work under the user's existing account and workspace. | Check each plugin in that workspace and run one representative read-only action. Start with GitHub, Google Drive or Gmail, and Canva if available. Desktop-only plugins, local add-ins, and local hooks need their respective supported surfaces. Verify capabilities per workflow, since discovery in the directory alone does not establish web support. [ChatGPT plugins](https://learn.chatgpt.com/docs/plugins) |

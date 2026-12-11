@@ -5,6 +5,8 @@ use std::time::Duration;
 use scraper::{ElementRef, Html, Node, Selector};
 use url::Url;
 
+pub mod providers;
+
 #[cfg(windows)]
 pub mod window;
 

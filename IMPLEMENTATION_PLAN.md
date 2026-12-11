@@ -34,6 +34,8 @@ The first six phases retain the provisional **7–11 week** estimate for a solo 
 
 ## Phase 1. Browser shell and official handoffs
 
+**Preparation while Phase 0 is open.** The standalone official handoff prototype may be developed and tested independently; it does not enable protected browsing or satisfy the Phase 0 exit gate. The protected browser shell and navigation remain gated on that evidence.
+
 - **1.1 Build trusted chrome.** Add the address bar, back, forward, reload, tab strip, window controls, and Agents panel. Keep privileged commands scoped to the local trusted interface.
 - **1.2 Connect manual navigation.** Route typed addresses and clicked links through the Rust controller. Show loading, failed, blocked, and unsupported page states. Use session-only history and reuse a retained document when available.
 - **1.3 Manage local browser state.** Implement preferences and explicit bookmarks. Disable password autosave and autofill. Give each protected session independent state and handle renderer failure without losing its compact tab records.
