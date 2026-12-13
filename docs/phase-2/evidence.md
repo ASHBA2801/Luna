@@ -16,7 +16,7 @@
 
 ## Open release gate
 
-Windows denied access to both Packet Monitor and the DNS Client ETW trace. The development host reported 16,873,545,728 bytes of physical RAM. The required supported 4 GB device was unavailable. Release trust roots, protected shell integration and cancellation, the actual inference process tree, and independent packet and DNS evidence still need verification. Public navigation remains disabled.
+Windows denied access to both Packet Monitor and the DNS Client ETW trace. The development host reported 16,873,545,728 bytes of physical RAM. The required supported 4 GB device was unavailable. Release trust roots, protected shell integration and cancellation, the actual inference process tree, and independent packet and DNS evidence still need verification. Protected public navigation remains disabled.
 
 The native reader smoke passed. The browser UI harness timed out twice while waiting for the fixture window to become the foreground window. Its desktop input checks did not run in this verification pass.
 

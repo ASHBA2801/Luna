@@ -1,8 +1,14 @@
-﻿# Rust Agentic Browser Implementation Plan
+# Rust Agentic Browser Implementation Plan
 
 Build a Windows-first protected browser with a Rust host, an isolated reading view, and an on-device research agent. Ship official ChatGPT, Codex, plugin, and Google Antigravity handoffs with the first release. Treat local and embedded provider integrations as follow-up phases.
 
-[Architecture](architecture.md) defines process boundaries, state, request authorization, memory policy, and provider isolation. This plan defines tasks and evidence required to complete each phase. [AGENTS.md](AGENTS.md) governs workspace changes. [The agent log](agent%20log.md) records what has actually been done.
+[Architecture](architecture.md) defines process boundaries, state, request authorization, memory policy, and provider isolation. This plan defines tasks and evidence required to complete each phase. [AGENTS.md](AGENTS.md) governs workspace changes. [The agent log](agentLog.md) records what has actually been done.
+
+## Interactive Browser preview
+
+Windows preview packaging has its own per-user installer and hosted release manifest. Preview acceptance covers clean installation, shell registration, profile-preserving upgrade and relaunch, and uninstallation with both browsing-data choices. Public distribution still requires hosted release assets and clean-machine verification, including WebView2 bootstrap. The protected beta keeps its separate phase gates.
+
+The separate Windows `luna-browser` executable ships ahead of the protected beta so users can browse public websites with WebView2 and JavaScript. It has a frameless Win32 window, WebView2-rendered tabs and navigation controls, session bookmarks, isolated persistent profiles with a toolbar switcher, separate on-demand InPrivate windows, profile-scoped preferences and history, and **Luna Shields** with EasyList, EasyPrivacy, EasyList Cookie, cross-site cookie controls, HTTPS upgrades, and per-profile `shields_config.json`. The docked Agent panel supports session-only, per-tab chats and bounded browser actions through live model discovery for local `codex`, `antigravity`, or optionally configured `gemini`. Windows desktop smokes cover navigation, Settings, profile persistence and isolation, InPrivate cleanup, Shields blocking and overrides, and earlier live Agent model discovery and routing. The docked-panel harness uses a synthetic provider and loopback survey for repeatable checks of resize, conversational context, form actions, and verification pause and resume. Native Agent acceptance also covers browser-trusted click, keyboard and wheel events, the pointer overlay, same-screen batching, modal interruption, manual verification, editor focus with a partially exposed control, native EditContext typing, and refusal of a fully covered control, and per-provider image capability gating. Fast Mode acceptance uses a Windows loopback form with eight visible fields and a Finish click in one plan. It checks warmed process startup, trusted bulk text entry, native key fallback, and compact observation changes. Live provider acceptance measures first-plan and replan times separately from the browser fixture and verifies the same local process survives the task. Gemini HTTP/2 negotiation and live streaming require credentials and a supported model. The working-set cost of idle providers still needs target-device measurement. Site-specific form compatibility remains a separate acceptance check. Strict cookie acceptance remains open. The strict cookie check must show that WebView2 withholds a saved first-party cookie from the network while preserving it for later use. The request-level protections, hard memory targets, and provider workflow acceptance remain in the numbered phases. [Launch instructions](README.md) · [Interactive browser boundary](architecture.md#standalone-interactive-browser)
 
 ## Delivery sequence
 
@@ -48,7 +54,7 @@ The Windows fixture shell is available with `cargo run --locked --features fixtu
 
 ## Phase 2. Request policy, content, and consent
 
-**Current status.** The consent and broker components, bounded reader, document-scoped links, and native fixture consent and Protection controls are implemented. Public navigation remains disabled while the Phase 0 gate is open. The HTTPS transport can be tested independently through synthetic endpoints. Release TLS trust, production shell integration and cancellation, and independent network and process-isolation evidence remain open. See [Phase 2 evidence](docs/phase-2/evidence.md).
+**Current status.** The consent and broker components, bounded reader, document-scoped links, and native fixture consent and Protection controls are implemented. Protected public navigation remains disabled while the Phase 0 gate is open. The HTTPS transport can be tested independently through synthetic endpoints. Release TLS trust, production shell integration and cancellation, and independent network and process-isolation evidence remain open. See [Phase 2 evidence](docs/phase-2/evidence.md).
 
 - **2.1 Define approved requests.** Bind each approval to an exact URL, tab, HTTP method, and run where applicable. Expire approvals after use or cancellation and check them immediately before dispatch. Make a typed URL or explicit click authorize that exact document.
 - **2.2 Validate destinations and redirects.** Permit public HTTPS GETs only. Validate the resolved address and actual peer connection against the public-network rules. Require new approval for every changed redirect destination, including same-origin redirects. Display any query string the user is authorizing and strip fragments before sending.
@@ -125,6 +131,6 @@ The Windows fixture shell is available with `cargo run --locked --features fixtu
 
 ## Later work
 
-Use beta evidence to prioritize richer reading layouts and additional platforms. Revisit Chromium Embedded Framework or Servo only when product requirements or measured engine limits justify the change. Treat full interactive browsing and manual sign-in as separate releases with verified request-level consent for active content.
+Use beta evidence to prioritize richer reading layouts and additional platforms. Revisit Chromium Embedded Framework or Servo only when product requirements or measured engine limits justify the change. Use the standalone Interactive Browser preview to evaluate general compatibility. Site-specific signed-in integrations and interactive request-level consent require separate release verification.
 
 

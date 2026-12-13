@@ -1,0 +1,892 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-src 'none'"
+    />
+    <title>Luna Agent</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --surface: #ffffff;
+        --field: #f1f3f4;
+        --ink: #202124;
+        --muted: #59616d;
+        --brand: #485ea3;
+        --accent: #c4b5fd;
+        --pill: #e8eefb;
+        --divider: #c7cdd6;
+        --ok-bg: #e6f4ea;
+        --ok-fg: #137333;
+        --warn-bg: #fef7e0;
+        --warn-fg: #b06000;
+        --err-bg: #fce8e6;
+        --err-fg: #c5221f;
+        font: 13px/1.4 "Segoe UI", sans-serif;
+        color: var(--ink);
+        background: var(--surface);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="Light"]) {
+          --surface: #2b2d34;
+          --field: #1e2025;
+          --ink: #e4e5eb;
+          --muted: #aeb6c2;
+          --brand: #b7c7ff;
+          --pill: #3b4254;
+          --divider: #4b505d;
+          --ok-bg: #183424;
+          --ok-fg: #81c995;
+          --warn-bg: #3b2e16;
+          --warn-fg: #fdd663;
+          --err-bg: #3f1d1d;
+          --err-fg: #f28b82;
+        }
+      }
+      :root[data-theme="Dark"] {
+        --surface: #2b2d34;
+        --field: #1e2025;
+        --ink: #e4e5eb;
+        --muted: #aeb6c2;
+        --brand: #b7c7ff;
+        --pill: #3b4254;
+        --divider: #4b505d;
+        --ok-bg: #183424;
+        --ok-fg: #81c995;
+        --warn-bg: #3b2e16;
+        --warn-fg: #fdd663;
+        --err-bg: #3f1d1d;
+        --err-fg: #f28b82;
+        color-scheme: dark;
+      }
+      :root[data-theme="Light"] {
+        color-scheme: light;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        background: var(--surface);
+        color: var(--ink);
+      }
+      body { overflow: hidden; }
+      .card {
+        height: 100dvh;
+        padding-left: 7px;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+      }
+      .configuration {
+        display: grid;
+        gap: 6px;
+        padding: 10px 12px 8px 8px;
+        max-height: 46dvh;
+        overflow: auto;
+        border-bottom: 1px solid var(--divider);
+      }
+      #resizeHandle {
+        position: fixed;
+        inset: 0 auto 0 0;
+        width: 7px;
+        border-right: 1px solid var(--divider);
+        cursor: col-resize;
+        touch-action: none;
+      }
+      #resizeHandle:hover, #resizeHandle:focus-visible { background: var(--pill); }
+      .step-timing { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+      .header-actions { display: flex; align-items: center; gap: 4px; }
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .title-wrap {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        min-width: 0;
+      }
+      .title {
+        font-size: 14px;
+        font-weight: 700;
+        margin: 0;
+      }
+      .profile-tag {
+        font-size: 11px;
+        padding: 2px 7px;
+        border-radius: 99px;
+        background: var(--field);
+        color: var(--muted);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 120px;
+      }
+      button,
+      select,
+      input,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        border: 0;
+        background: transparent;
+        cursor: pointer;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      input:focus-visible,
+      textarea:focus-visible {
+        outline: 2px solid var(--brand);
+        outline-offset: 1px;
+      }
+      .icon-btn {
+        width: 28px;
+        height: 28px;
+        border-radius: 7px;
+        color: var(--muted);
+        flex: none;
+      }
+      .icon-btn:hover:enabled {
+        background: color-mix(in srgb, var(--ink) 8%, transparent);
+        color: var(--ink);
+      }
+      .icon-btn svg {
+        width: 15px;
+        height: 15px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      .spinning svg {
+        animation: spin 0.8s linear infinite;
+      }
+      .segmented {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 4px;
+        padding: 3px;
+        border-radius: 10px;
+        background: var(--field);
+      }
+      .segmented button {
+        padding: 6px 6px;
+        font-size: 12px;
+        font-weight: 600;
+        border-radius: 7px;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      .segmented button[aria-pressed="true"] {
+        background: var(--surface);
+        color: var(--ink);
+        box-shadow: 0 1px 3px #0002;
+      }
+      .status-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        min-height: 22px;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 2px 8px;
+        border-radius: 99px;
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .badge::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .badge.ok {
+        background: var(--ok-bg);
+        color: var(--ok-fg);
+      }
+      .badge.warn {
+        background: var(--warn-bg);
+        color: var(--warn-fg);
+      }
+      .badge.err {
+        background: var(--err-bg);
+        color: var(--err-fg);
+      }
+      .detail {
+        font-size: 11px;
+        color: var(--muted);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .key-box {
+        display: grid;
+        gap: 6px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        background: var(--field);
+        border: 1px solid var(--divider);
+      }
+      .key-row {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .key-row input {
+        flex: 1;
+        min-width: 0;
+        padding: 5px 8px;
+        border-radius: 7px;
+        border: 1px solid var(--divider);
+        background: var(--surface);
+        font-size: 12px;
+      }
+      .btn-secondary {
+        padding: 5px 10px;
+        font-size: 12px;
+        font-weight: 600;
+        background: var(--pill);
+        color: var(--ink);
+        border-radius: 7px;
+      }
+      .btn-secondary:hover:enabled {
+        filter: brightness(0.95);
+      }
+      .field-group {
+        display: grid;
+        gap: 4px;
+      }
+      .field-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      .model-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      #modelSelect {
+        flex: 1;
+        min-width: 0;
+        height: 32px;
+        padding: 0 8px;
+        border-radius: 8px;
+        border: 1px solid var(--divider);
+        background: var(--field);
+        font-size: 12px;
+      }
+      #feed {
+        overflow: auto;
+        overflow-x: hidden;
+        padding: 10px 12px 10px 8px;
+        overflow-wrap: anywhere;
+      }
+      .message { margin: 0 0 12px; }
+      .message > :first-child { margin-top: 0; }
+      .message > :last-child { margin-bottom: 0; }
+      .user-message {
+        margin-left: 16px;
+        border-radius: 12px 12px 3px 12px;
+        background: var(--pill);
+        padding: 8px 11px;
+        white-space: pre-wrap;
+      }
+      .message pre { white-space: pre-wrap; background: var(--field); padding: 8px; border-radius: 7px; }
+      .message code { font-family: Consolas, monospace; }
+      .message blockquote { margin-left: 0; padding-left: 9px; border-left: 2px solid var(--divider); }
+      .message cite { font-style: normal; color: var(--brand); }
+      .step {
+        margin-bottom: 8px;
+        padding: 6px 8px;
+        background: var(--field);
+        border-radius: 7px;
+      }
+      .step summary { cursor: pointer; }
+      .step p { margin: 4px 0 0; white-space: pre-wrap; color: var(--muted); }
+      .empty, .status { color: var(--muted); }
+      .error { color: var(--err-fg); }
+      .paused {
+        color: var(--warn-fg);
+        background: var(--warn-bg);
+        border-radius: 8px;
+        padding: 8px;
+      }
+      .composer {
+        border-top: 1px solid var(--divider);
+        padding: 8px 12px 10px 8px;
+        display: grid;
+        gap: 7px;
+      }
+      #promptInput {
+        display: block;
+        width: 100%;
+        min-height: 37px;
+        max-height: min(116px, 25dvh);
+        resize: none;
+        border: 1px solid var(--divider);
+        border-radius: 9px;
+        background: var(--field);
+        padding: 8px;
+      }
+      .actions { display: flex; align-items: center; justify-content: space-between; gap: 5px; flex-wrap: wrap; }
+      .actions select, #effort { max-width: 100%; background: var(--field); border: 1px solid var(--divider); border-radius: 7px; padding: 4px; }
+      #effort { font-size: 11px; }
+      .run-controls { display: flex; gap: 4px; margin-left: auto; }
+      #runBtn { background: var(--brand); color: var(--surface); }
+      #runBtn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; }
+      #stopBtn { color: var(--err-fg); background: var(--err-bg); }
+      @media (prefers-reduced-motion: reduce) { .spinning svg { animation: none; } }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div id="resizeHandle" role="separator" tabindex="0" aria-label="Resize agent panel" aria-orientation="vertical" aria-valuemin="320" aria-valuemax="600" aria-valuenow="380"></div>
+      <div class="configuration">
+      <div class="header">
+        <div class="title-wrap">
+          <h2 class="title">Agent</h2>
+          <span class="profile-tag" id="profileTag"></span>
+        </div>
+        <div class="header-actions">
+        <select id="effort" aria-label="Reasoning mode">
+          <option value="fast">Fast Mode</option>
+          <option value="deep">Deep Reasoning</option>
+        </select>
+        <button class="btn-secondary" id="newChatBtn" type="button">New Chat</button>
+        <button class="icon-btn" id="closeBtn" type="button" title="Close (Esc)" aria-label="Close agent panel">
+          <svg viewBox="0 0 24 24"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+        </button>
+        </div>
+      </div>
+
+      <div class="segmented" role="group" aria-label="Agent provider">
+        <button type="button" data-provider="codex" aria-pressed="true">Codex</button>
+        <button type="button" data-provider="antigravity" aria-pressed="false">Antigravity</button>
+        <button type="button" data-provider="gemini" aria-pressed="false">Gemini API</button>
+      </div>
+
+      <div class="status-row">
+        <span class="badge warn" id="connBadge">Checking...</span>
+        <span class="detail" id="connDetail"></span>
+      </div>
+
+      <div class="key-box" id="geminiKeyBox" hidden>
+        <div class="field-head">
+          <span>GEMINI_API_KEY (Optional)</span>
+          <span id="keyStorageHint"></span>
+        </div>
+        <div class="key-row">
+          <input id="keyInput" type="password" autocomplete="off" placeholder="Paste Gemini API key" />
+          <button class="btn-secondary" id="saveKeyBtn" type="button">Save</button>
+          <button class="btn-secondary" id="removeKeyBtn" type="button" hidden>Remove</button>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <div class="field-head">
+          <label for="modelSelect">Model</label>
+          <span id="modelMeta"></span>
+        </div>
+        <div class="model-row">
+          <select id="modelSelect" aria-label="Model"></select>
+          <button class="icon-btn" id="refreshBtn" type="button" title="Refresh models" aria-label="Refresh models">
+            <svg viewBox="0 0 24 24">
+              <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+              <path d="M21 3v5h-5" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      </div>
+      <section id="feed" aria-label="Conversation" role="log"></section>
+      <form class="composer" id="composer">
+        <textarea id="promptInput" rows="1" maxlength="8000" aria-label="Message" placeholder="Ask about this page or write a message"></textarea>
+        <div class="actions">
+          <select id="mode" aria-label="Agent mode">
+            <option value="chat">Chat only</option>
+            <option value="act">Auto: Chat &amp; Act</option>
+          </select>
+          <div class="run-controls">
+            <button class="btn-secondary" id="pauseBtn" type="button" hidden>Pause</button>
+            <button class="btn-secondary" id="stopBtn" type="button" hidden>Stop</button>
+            <button class="icon-btn" id="runBtn" type="submit" title="Send (Enter)" aria-label="Send">
+              <svg viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7" /></svg>
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <script>
+      "use strict";
+      const el = (id) => document.getElementById(id);
+      const send = (msg) => chrome.webview.postMessage(msg);
+
+      const state = {
+        provider: "codex",
+        model: "",
+        statuses: {},
+        models: {},
+        hasGeminiKey: false,
+        isPrivate: false,
+        profileName: "",
+        activeTab: null,
+      };
+      const chats = new Map();
+
+      function chatFor(tab = state.activeTab) {
+        if (!chats.has(tab)) {
+          chats.set(tab, { entries: [], running: false, paused: false, status: "", draft: "", mode: "chat", answer: null });
+        }
+        return chats.get(tab);
+      }
+
+      const handle = el("resizeHandle");
+      const resize = (width) => send("agent-width " + Math.round(Math.max(320, Math.min(600, width))));
+      let drag;
+      handle.onpointerdown = (e) => {
+        if (e.button !== 0) return;
+        drag = { start: e.screenX, width: innerWidth };
+        handle.setPointerCapture(e.pointerId);
+      };
+      handle.onpointermove = (e) => {
+        if (drag) resize(drag.width + drag.start - e.screenX);
+      };
+      handle.onlostpointercapture = () => { drag = null; };
+      handle.onkeydown = (e) => {
+        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+        e.preventDefault();
+        resize(innerWidth + (e.key === "ArrowLeft" ? 16 : -16));
+      };
+      window.addEventListener("resize", () => handle.setAttribute("aria-valuenow", innerWidth));
+
+      function formatAge(ms) {
+        if (!ms) return "";
+        const secs = Math.max(0, Math.round((Date.now() - ms) / 1000));
+        if (secs < 10) return "Updated just now";
+        if (secs < 60) return `Cached ${secs}s ago`;
+        return `Cached ${Math.round(secs / 60)}m ago`;
+      }
+
+      function render() {
+        el("profileTag").textContent = state.profileName || "Browser";
+        document.querySelectorAll("[data-provider]").forEach((btn) => {
+          btn.setAttribute("aria-pressed", String(btn.dataset.provider === state.provider));
+        });
+
+        const st = state.statuses[state.provider] || {
+          connected: false,
+          badge: "Checking...",
+          detail: "",
+          needs_key: state.provider === "gemini" && !state.hasGeminiKey,
+          enabled: false,
+        };
+        const badge = el("connBadge");
+        badge.textContent = st.badge || "Checking...";
+        badge.className = "badge " + (st.connected ? "ok" : st.needs_key ? "warn" : "err");
+        el("connDetail").textContent = st.detail || "";
+        el("connDetail").title = st.detail || "";
+
+        const isGemini = state.provider === "gemini";
+        el("geminiKeyBox").hidden = !isGemini;
+        if (isGemini) {
+          el("keyStorageHint").textContent = state.isPrivate ? "Session only (InPrivate)" : "Saved per profile";
+          el("keyInput").placeholder = state.hasGeminiKey ? "Enter new key to replace" : "Paste GEMINI_API_KEY";
+          el("removeKeyBtn").hidden = !state.hasGeminiKey;
+        }
+
+        const entry = state.models[state.provider] || { list: [], loading: false, fetchedAtMs: 0, error: "" };
+        const select = el("modelSelect");
+        const list = entry.list || [];
+        el("refreshBtn").classList.toggle("spinning", Boolean(entry.loading));
+        el("refreshBtn").disabled = Boolean(entry.loading) || (isGemini && !state.hasGeminiKey);
+
+        if (isGemini && !state.hasGeminiKey) {
+          select.replaceChildren(new Option("Enter GEMINI_API_KEY above", ""));
+          select.disabled = true;
+          el("modelMeta").textContent = "";
+        } else if (entry.loading && !list.length) {
+          select.replaceChildren(new Option("Fetching live models...", ""));
+          select.disabled = true;
+          el("modelMeta").textContent = "Loading...";
+        } else if (list.length) {
+          select.replaceChildren(...list.map((m) => new Option(m.name && m.name !== m.id ? `${m.name} (${m.id})` : m.id, m.id)));
+          const chosen = list.some((m) => m.id === state.model)
+            ? state.model
+            : (list.find((m) => m.is_default)?.id || list[0].id);
+          select.value = chosen;
+          if (chosen !== state.model) {
+            state.model = chosen;
+            send("agent-model " + chosen);
+          }
+          select.disabled = false;
+          el("modelMeta").textContent = entry.loading ? "Refreshing..." : formatAge(entry.fetchedAtMs);
+        } else {
+          select.replaceChildren(new Option(entry.error ? "Could not load models" : "No models available", ""));
+          select.disabled = true;
+          el("modelMeta").textContent = entry.error ? "Refresh to retry" : "";
+        }
+
+        renderControls();
+      }
+
+      function renderControls() {
+        el("effort").disabled = chatFor().running;
+        const chat = chatFor();
+        const status = state.statuses[state.provider];
+        el("runBtn").disabled = state.activeTab === null || chat.running || !status?.enabled
+          || !el("modelSelect").value || !el("promptInput").value.trim();
+        el("stopBtn").hidden = !chat.running;
+        el("pauseBtn").hidden = !chat.running || chat.mode !== "act";
+        el("pauseBtn").textContent = chat.paused ? "Resume" : "Pause";
+        el("mode").disabled = chat.running;
+      }
+
+      function inline(parent, text) {
+        const parts = text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*|\[[^\]\n]+\]\([^)\n]+\))/g);
+        for (const part of parts) {
+          if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+            parent.append(node("code", part.slice(1, -1)));
+          } else if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+            parent.append(node("strong", part.slice(2, -2)));
+          } else {
+            const citation = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part);
+            if (citation) {
+              const ref = node("cite", `${citation[1]} (${citation[2]})`);
+              parent.append(ref);
+            } else {
+              parent.append(document.createTextNode(part));
+            }
+          }
+        }
+      }
+
+      function node(tag, text = "", className = "") {
+        const element = document.createElement(tag);
+        element.textContent = text;
+        if (className) element.className = className;
+        return element;
+      }
+
+      function markdown(parent, text) {
+        let code = null;
+        let list = null;
+        let paragraph = null;
+        for (const line of text.split("\n")) {
+          if (/^\s*```/.test(line)) {
+            if (code) {
+              code = null;
+            } else {
+              code = node("code");
+              const pre = node("pre");
+              pre.append(code);
+              parent.append(pre);
+            }
+            list = paragraph = null;
+            continue;
+          }
+          if (code) {
+            code.append(document.createTextNode(line + "\n"));
+            continue;
+          }
+          const item = /^\s*([-*+]|\d+\.)\s+(.+)$/.exec(line);
+          if (item) {
+            const tag = /\d/.test(item[1]) ? "OL" : "UL";
+            if (list?.tagName !== tag) {
+              list = node(tag);
+              if (tag === "OL") list.start = parseInt(item[1], 10);
+              parent.append(list);
+            }
+            const li = node("li");
+            inline(li, item[2]);
+            list.append(li);
+            paragraph = null;
+            continue;
+          }
+          list = null;
+          const heading = /^#{1,6}\s+(.+)$/.exec(line);
+          const quote = /^>\s?(.*)$/.exec(line);
+          if (heading || quote) {
+            const block = node(heading ? "h3" : "blockquote");
+            inline(block, (heading || quote)[1]);
+            parent.append(block);
+            paragraph = null;
+          } else if (!line.trim()) {
+            paragraph = null;
+          } else {
+            if (!paragraph) {
+              paragraph = node("p");
+              parent.append(paragraph);
+            } else {
+              paragraph.append(document.createTextNode(" "));
+            }
+            inline(paragraph, line);
+          }
+        }
+      }
+
+      function renderChat(forceBottom = false) {
+        const chat = chatFor();
+        const feed = el("feed");
+        const follow = forceBottom || feed.scrollHeight - feed.scrollTop - feed.clientHeight < 36;
+        const entries = chat.entries.map((entry) => {
+          if (entry.kind === "action") {
+            const step = node("details", "", "step");
+            step.open = entry.open;
+            step.ontoggle = () => { entry.open = step.open; };
+            step.append(node("summary", entry.text), node("p", entry.detail || "Waiting for the browser."));
+            if (entry.timing) step.append(node("p", entry.timing, "step-timing"));
+            return step;
+          }
+          const message = node("article", "", `message ${entry.kind}-message`);
+          message.setAttribute("aria-label", entry.kind === "user" ? "You" : "Assistant");
+          if (entry.kind === "assistant") markdown(message, entry.text);
+          else message.textContent = entry.text;
+          return message;
+        });
+        if (!entries.length) entries.push(node("p", "Ask a question or choose Chat & Act to work with the current page.", "empty"));
+        if (chat.status) {
+          const status = node("p", chat.status, chat.paused ? "paused" : chat.running ? "status" : "error");
+          if (chat.paused) status.setAttribute("role", "alert");
+          entries.push(status);
+        }
+        feed.replaceChildren(...entries);
+        if (follow) feed.scrollTop = feed.scrollHeight;
+        renderControls();
+      }
+
+      document.querySelectorAll("[data-provider]").forEach((btn) => {
+        btn.onclick = () => {
+          const next = btn.dataset.provider;
+          if (next === state.provider) return;
+          state.provider = next;
+          state.model = "";
+          send("agent-provider " + next);
+          render();
+        };
+      });
+
+      el("effort").onchange = () => send("agent-effort " + el("effort").value);
+
+      el("modelSelect").onchange = () => {
+        state.model = el("modelSelect").value;
+        send("agent-model " + state.model);
+        render();
+      };
+
+      el("refreshBtn").onclick = () => {
+        if (!state.models[state.provider]) state.models[state.provider] = { list: [], loading: true };
+        state.models[state.provider].loading = true;
+        render();
+        send("agent-fetch " + JSON.stringify({ provider: state.provider, force: true }));
+      };
+
+      el("saveKeyBtn").onclick = () => {
+        const key = el("keyInput").value.trim();
+        if (!key) return;
+        el("keyInput").value = "";
+        send("agent-key-save " + key);
+      };
+
+      el("removeKeyBtn").onclick = () => {
+        el("keyInput").value = "";
+        send("agent-key-remove");
+      };
+
+      function resizePrompt() {
+        const prompt = el("promptInput");
+        prompt.style.height = "auto";
+        prompt.style.height = prompt.scrollHeight + "px";
+      }
+
+      el("promptInput").oninput = () => {
+        chatFor().draft = el("promptInput").value;
+        resizePrompt();
+        renderControls();
+      };
+      el("promptInput").onkeydown = (e) => {
+        if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+          e.preventDefault();
+          if (!el("runBtn").disabled) submitTask();
+        }
+      };
+      el("composer").onsubmit = (e) => {
+        e.preventDefault();
+        if (!el("runBtn").disabled) submitTask();
+      };
+      el("mode").onchange = () => {
+        chatFor().mode = el("mode").value;
+        el("promptInput").placeholder = chatFor().mode === "act" ? "Describe what to do on this page" : "Ask about this page or write a message";
+      };
+
+      function submitTask() {
+        const chat = chatFor();
+        const prompt = el("promptInput").value.trim();
+        const history = chat.entries.filter(({ kind }) => kind === "user" || kind === "assistant")
+          .slice(-12).map(({ kind, text }) => `${kind}: ${text.slice(0, 1500)}`).join("\n").slice(-6000);
+        chat.entries.splice(0, Math.max(0, chat.entries.length - 150));
+        chat.entries.push({ kind: "user", text: prompt });
+        chat.answer = null;
+        chat.status = "Preparing page context...";
+        chat.running = true;
+        chat.draft = el("promptInput").value = "";
+        resizePrompt();
+        renderChat(true);
+        send("agent-run " + JSON.stringify({
+          provider: state.provider, model: el("modelSelect").value, tab: state.activeTab,
+          prompt, history, allowActions: chat.mode === "act",
+        }));
+      }
+
+      el("stopBtn").onclick = () => send("agent-stop");
+      el("pauseBtn").onclick = () => send(chatFor().paused ? "agent-resume" : "agent-pause");
+      el("newChatBtn").onclick = () => {
+        if (chatFor().running) send("agent-stop");
+        chats.delete(state.activeTab);
+        el("promptInput").value = "";
+        el("mode").value = "chat";
+        el("mode").onchange();
+        resizePrompt();
+        renderChat(true);
+        el("promptInput").focus();
+      };
+      el("closeBtn").onclick = () => send("agent-close");
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          send("agent-close");
+        }
+      });
+
+      chrome.webview.addEventListener("message", ({ data: msg }) => {
+        if (msg.closedTab !== undefined) {
+          chats.delete(msg.closedTab);
+          return;
+        }
+        if (msg.activeTab !== undefined) {
+          state.activeTab = msg.activeTab;
+          el("promptInput").value = chatFor().draft;
+          el("mode").value = chatFor().mode;
+          el("mode").onchange();
+          resizePrompt();
+          renderChat(true);
+          return;
+        }
+        if (msg.focusPrompt) {
+          el("promptInput").focus();
+          return;
+        }
+        if (msg.state) {
+          const s = msg.state;
+          el("effort").value = s.deep ? "deep" : "fast";
+          document.documentElement.dataset.theme = s.theme || "System";
+          if (s.accent) document.documentElement.style.setProperty("--accent", s.accent);
+          state.provider = s.provider || "codex";
+          state.model = s.model || "";
+          state.hasGeminiKey = Boolean(s.hasGeminiKey);
+          state.isPrivate = Boolean(s.isPrivate);
+          state.profileName = s.profileName || "";
+          state.statuses = {};
+          for (const item of s.statuses || []) state.statuses[item.id] = item;
+          if (s.models) {
+            for (const [k, v] of Object.entries(s.models)) state.models[k] = v;
+          }
+          render();
+          return;
+        }
+        if (msg.models) {
+          const m = msg.models;
+          state.models[m.provider] = {
+            list: m.list || [],
+            loading: Boolean(m.loading),
+            fetchedAtMs: m.fetchedAtMs || 0,
+            error: m.error || "",
+          };
+          el("modelMeta").title = m.error || "";
+          render();
+          return;
+        }
+        if (msg.stream) {
+          const ev = msg.stream;
+          if (!chats.has(ev.tab)) return;
+          const chat = chatFor(ev.tab);
+          if (!chat.running) return;
+          switch (ev.kind) {
+            case "status":
+              chat.paused = false;
+              chat.status = ev.text;
+              break;
+            case "paused":
+              chat.paused = true;
+              chat.status = ev.text;
+              break;
+            case "action":
+              chat.entries.push({ kind: "action", text: ev.text, open: false });
+              chat.answer = null;
+              break;
+            case "timing": {
+              const step = chat.entries.findLast(({ kind }) => kind === "action");
+              if (step) step.timing = ev.text;
+              break;
+            }
+            case "result": {
+              const step = chat.entries.findLast(({ kind }) => kind === "action");
+              if (step) step.detail = ev.text;
+              break;
+            }
+            case "delta":
+              if (!chat.answer) {
+                chat.answer = { kind: "assistant", text: "" };
+                chat.entries.push(chat.answer);
+              }
+              chat.answer.text = (chat.answer.text + ev.text).slice(0, 20000);
+              break;
+            case "done":
+            case "error":
+              chat.running = chat.paused = false;
+              chat.status = ev.kind === "error" ? ev.text : "";
+              break;
+          }
+          if (ev.tab === state.activeTab) renderChat();
+        }
+      });
+
+      renderChat();
+      send("agent-ready");
+    </script>
+  </body>
+</html>
