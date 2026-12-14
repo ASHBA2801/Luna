@@ -1,0 +1,824 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-src 'none'"
+    />
+    <title>Luna browser controls</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --rail: #dee5f2;
+        --surface: #fff;
+        --field: #f1f3f4;
+        --ink: #202124;
+        --muted: #59616d;
+        --brand: #485ea3;
+        --pill: #e8eefb;
+        --divider: #aab3c0;
+        font:
+          14px "Segoe UI",
+          sans-serif;
+        color: var(--ink);
+        background: var(--surface);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="Light"]) {
+          --rail: #242731;
+          --surface: #303137;
+          --field: #202124;
+          --ink: #e4e5eb;
+          --muted: #bcc2cc;
+          --brand: #b7c7ff;
+          --pill: #41495e;
+          --divider: #626673;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        overflow: hidden;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        border: 0;
+        background: transparent;
+        cursor: pointer;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+      }
+      button:hover:enabled {
+        background-color: color-mix(in srgb, currentColor 8%, transparent);
+      }
+      button:active:enabled {
+        background-color: color-mix(in srgb, currentColor 16%, transparent);
+      }
+      button:disabled {
+        opacity: 0.38;
+        cursor: default;
+      }
+      button:focus-visible {
+        outline: 2px solid #8ab4f8;
+        outline-offset: -2px;
+      }
+      svg {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.75;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex: none;
+      }
+      #strip {
+        height: 40px;
+        display: flex;
+        align-items: center;
+        background: var(--rail);
+        padding-left: 8px;
+        user-select: none;
+        -webkit-app-region: drag;
+        app-region: drag;
+      }
+      #tabs {
+        display: flex;
+        align-self: flex-end;
+        min-width: 0;
+        max-width: calc(100% - 196px);
+      }
+      #strip button,
+      .tab {
+        -webkit-app-region: no-drag;
+        app-region: no-drag;
+      }
+      .tab {
+        position: relative;
+        display: flex;
+        align-items: center;
+        width: 200px;
+        min-width: 0;
+        height: 34px;
+        padding-right: 5px;
+        border-radius: 10px 10px 0 0;
+      }
+      .tab:not(.selected):after {
+        content: "";
+        position: absolute;
+        right: 0;
+        width: 1px;
+        height: 16px;
+        background: var(--divider);
+        pointer-events: none;
+      }
+      .tab.selected {
+        background: var(--surface);
+        z-index: 1;
+      }
+      .selected:before,
+      .selected:after {
+        content: "";
+        position: absolute;
+        bottom: 0;
+        width: 8px;
+        height: 8px;
+        pointer-events: none;
+      }
+      .selected:before {
+        left: -8px;
+        background: radial-gradient(
+          circle at 0 0,
+          transparent 7.6px,
+          var(--surface) 8px
+        );
+      }
+      .selected:after {
+        right: -8px;
+        background: radial-gradient(
+          circle at 100% 0,
+          transparent 7.6px,
+          var(--surface) 8px
+        );
+      }
+      .choose {
+        height: 100%;
+        gap: 8px;
+        padding-left: 10px;
+        flex: 1;
+        min-width: 0;
+        justify-content: flex-start;
+        font-size: 12px;
+        border-radius: 10px;
+      }
+      .choose span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .choose svg,
+      .choose img,
+      .close-tab svg {
+        width: 16px;
+        height: 16px;
+      }
+      .close-tab {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+      }
+      .round {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+      }
+      #new {
+        margin: 0 5px;
+      }
+      .windows {
+        margin-left: auto;
+        display: flex;
+        align-self: stretch;
+      }
+      .windows button {
+        width: 42px;
+      }
+      .windows button:last-child:hover {
+        background: #c42b1c;
+        color: white;
+      }
+      .windows svg {
+        width: 16px;
+        height: 16px;
+      }
+      nav {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 0 8px;
+        height: 44px;
+        background: var(--surface);
+        border-bottom: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+      }
+      form {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        border-radius: 9999px;
+      }
+      #omni {
+        min-width: 0;
+        flex: 1;
+        height: 34px;
+        background: var(--field);
+        padding: 0 3px;
+        margin: 0 4px;
+        transition: box-shadow 0.14s;
+      }
+      #omni:focus-within,
+      #search:focus-within {
+        box-shadow:
+          0 0 0 2px #8ab4f8,
+          0 2px 7px #20212429;
+      }
+      #omni input, #search input {
+        flex: 1;
+        min-width: 0;
+        background: transparent;
+        border: 0;
+        outline: none;
+      }
+      input::placeholder {
+        color: var(--muted);
+      }
+      .pill {
+        height: 30px;
+        border-radius: 99px;
+        padding: 0 10px;
+        gap: 6px;
+        background: var(--pill);
+        font-size: 12px;
+        font-weight: 600;
+      }
+      #agent svg {
+        width: 14px;
+      }
+      .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--muted);
+      }
+      #agent[aria-expanded="true"] .dot,
+      #agent.agent-connected .dot {
+        background: #368357;
+        box-shadow: 0 0 6px #45b77c;
+      }
+      #agent.agent-running .dot {
+        background: #d97706;
+        box-shadow: 0 0 7px #f59e0b;
+      }
+      #profile.avatar { width:28px; height:28px; flex:0 0 28px; padding:0 }
+      .avatar { display:inline-grid; place-items:center; border-radius:50%; color:#fff;
+        background:var(--avatar,#7354B3); font-weight:700; flex:none }
+      #profile.private-badge { padding:0 10px; gap:5px; width:auto; border-radius:99px;
+        background:var(--field); color:var(--ink); white-space:nowrap; font-size:11px }
+      #profile.private-badge svg { width:14px; height:14px }
+      #profileBackdrop { position:fixed; inset:var(--toolbar,84px) 0 0; z-index:6; background:#0002 }
+      #profileMenu { position:fixed; z-index:7; top:82px; right:12px; width:300px;
+        max-height:calc(100vh - 94px); overflow:auto; border-radius:16px; padding:14px;
+        border:1px solid var(--divider); box-shadow:0 10px 34px #0004;
+        background:var(--surface); color:var(--ink) }
+      #profileMenu h2,#profileEditor h2,#profileDelete h2 { margin:0; font-size:17px; overflow-wrap:anywhere }
+      .profile-person { display:flex; align-items:center; gap:12px }
+      .profile-person .avatar,#profilePreview { width:48px; height:48px; font-size:22px }
+      .profile-pill { display:inline-block; padding:3px 8px; border-radius:99px;
+        background:var(--field); color:var(--muted); font-size:11px; margin-top:4px }
+      .profile-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px }
+      .profile-actions button,#profileChoices button,.profile-submit button { min-height:34px;
+        padding:5px 10px; border-radius:8px; background:var(--field); color:var(--ink) }
+      .profile-actions button:hover,#profileChoices button:hover,.profile-submit button:hover { background:var(--pill) }
+      .profile-actions button:disabled,.profile-submit button:disabled { opacity:.5; cursor:default }
+      #profileOthers { margin-top:12px; padding-top:10px; border-top:1px solid var(--divider) }
+      #profileOthers h3 { margin:0 0 5px; font-size:12px; color:var(--muted) }
+      #profileChoices { display:grid; gap:4px; overflow:auto; max-height:144px }
+      #profileChoices button { display:flex; align-items:center; gap:9px; text-align:left; min-width:0 }
+      #profileChoices button span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+      #profileChoices .avatar { width:25px; height:25px }
+      #profileMenuFooter { border-top:1px solid var(--divider); padding-top:10px }
+      #profileNewPrivate { flex:auto; display:flex; align-items:center; justify-content:space-between; gap:6px }
+      #profileNewPrivate kbd { font:inherit; font-size:10px; color:var(--muted) }
+      #profileEditor,#profileDelete { width:min(380px,calc(100% - 32px)); max-height:calc(100% - 32px);
+        padding:22px; border-radius:16px; border:1px solid var(--divider); background:var(--surface);
+        color:var(--ink); box-shadow:0 14px 48px #0004 }
+      #profileEditor::backdrop,#profileDelete::backdrop { background:#0005 }
+      #profileForm { display:grid; gap:14px; margin-top:12px }
+      #profileForm label[for] { display:grid; gap:5px }
+      #profileName { width:100%; padding:9px 10px; border:1px solid var(--divider); border-radius:8px;
+        background:var(--field); color:var(--ink); font:inherit }
+      #profileForm fieldset { min-width:0; border:0; margin:0; padding:0 }
+      #profileForm legend { padding:0; margin-bottom:5px }
+      .profile-options { display:flex; flex-wrap:wrap; gap:7px }
+      .profile-options label { position:relative; cursor:pointer }
+      .profile-options input { position:absolute; inset:0; opacity:0; cursor:pointer }
+      .profile-options .avatar { width:32px; height:32px; background:var(--avatar,var(--field));
+        color:var(--glyph,var(--ink)); border:2px solid transparent }
+      .profile-options input:checked + span { border-color:var(--ink) }
+      .profile-options input:focus-visible + span { outline:2px solid var(--brand); outline-offset:2px }
+      .profile-submit { display:flex; justify-content:flex-end; gap:8px }
+      .profile-submit .primary { background:var(--brand); color:var(--field); font-weight:700 }
+      .profile-submit .danger { background:#9d2441; color:#fff; font-weight:700 }
+      .profile-error { margin:0; overflow-wrap:anywhere }
+      #profileDelete p { overflow-wrap:anywhere }
+      #star[aria-pressed="true"] svg {
+        fill: var(--brand);
+        color: var(--brand);
+      }
+      .shields-btn {
+        position: relative;
+        height: 28px;
+        min-width: 28px;
+        padding: 0 5px;
+        border-radius: 99px;
+        gap: 3px;
+        color: #f55b23;
+        transition: opacity 0.15s, filter 0.15s, background-color 0.15s;
+      }
+      .shields-btn svg {
+        width: 17px;
+        height: 17px;
+        fill: color-mix(in srgb, currentColor 20%, transparent);
+        stroke: currentColor;
+        stroke-width: 1.85;
+      }
+      .shields-btn.shields-down {
+        color: var(--muted);
+        opacity: 0.48;
+      }
+      .shields-btn.shields-down svg {
+        fill: none;
+      }
+      .shields-btn[aria-expanded="true"] {
+        background-color: color-mix(in srgb, currentColor 14%, transparent);
+      }
+      .shields-badge {
+        font-size: 10px;
+        font-weight: 700;
+        line-height: 1;
+        padding: 2px 5px;
+        border-radius: 99px;
+        background: #f55b23;
+        color: #fff;
+        font-variant-numeric: tabular-nums;
+      }
+      main {
+        height: calc(100vh - var(--toolbar,84px));
+        display: grid;
+        align-content: center;
+        justify-items: center;
+        padding: 0 24px 8vh;
+      }
+      main[hidden] {
+        display: none;
+      }
+      h1 {
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        margin: 0 0 32px;
+        font-size: clamp(48px, 7vw, 72px);
+        letter-spacing: -0.06em;
+        font-weight: 600;
+      }
+      h1 svg {
+        width: 0.92em;
+        height: 0.92em;
+        color: var(--brand);
+        stroke-width: 1.15;
+      }
+      #search {
+        width: min(584px, calc(100vw - 48px));
+        height: 46px;
+        padding: 0 17px;
+        gap: 14px;
+        background: var(--surface);
+        box-shadow: 0 1px 6px rgba(32, 33, 36, 0.28);
+        border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+      }
+      #notice {
+        position: absolute;
+        top: 45px;
+        left: 50%;
+        transform: translateX(-50%);
+        max-width: 80%;
+        background: var(--ink);
+        color: var(--surface);
+        padding: 7px 16px;
+        border-radius: 99px;
+        pointer-events: none;
+      }
+      @media (forced-colors: active) {
+        button,
+        .tab.selected,
+        form,
+        .avatar {
+          border: 1px solid ButtonText;
+        }
+      }
+      :root[data-theme="Dark"] {          --rail: #242731;
+          --surface: #303137;
+          --field: #202124;
+          --ink: #e4e5eb;
+          --muted: #bcc2cc;
+          --brand: #b7c7ff;
+          --pill: #41495e;
+          --divider: #626673;
+color-scheme:dark}
+      :root[data-theme="Light"] {color-scheme:light}
+      [hidden]{display:none!important}
+      main,#settingsPage { width: calc(100% - var(--agent-width, 0px)); }
+      #settingsPage{height:calc(100vh - var(--toolbar,84px));display:grid;grid-template-columns:240px minmax(0,1fr);background:var(--field)}
+      .settings-nav{padding:28px 14px;background:var(--surface);border-right:1px solid var(--field);overflow:auto}
+      .settings-nav h2{font-size:22px;font-weight:600;margin:0 14px 22px}
+      .settings-nav button{display:flex;gap:12px;width:100%;text-align:left;justify-content:flex-start;padding:12px;border-radius:10px;color:var(--muted)}
+      .settings-nav button[aria-current=true]{background:color-mix(in srgb,var(--accent) 32%,var(--surface));color:var(--ink)}
+      .settings-nav svg{width:18px;flex:none}
+      .settings-scroll{overflow:auto;padding:30px clamp(14px,4vw,50px)}
+      .settings-inner{max-width:680px;margin:auto;font-size:var(--settings-size,14px)}
+      #filter{width:100%;border:1px solid var(--divider);border-radius:24px;padding:12px 18px;background:var(--surface);color:var(--ink)}
+      .settings-inner h2{font-size:1.45em;margin:28px 0 14px;font-weight:600}
+      .card{background:var(--surface);border-radius:12px;padding:0 18px}
+      .setting-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px 0;border-bottom:1px solid var(--field);flex-wrap:wrap}
+      .setting-row:last-child{border:0}
+      .setting-row input:not([type=checkbox]),.setting-row select,.setting-row textarea,dialog button,.action-button{font:inherit;max-width:100%;color:var(--ink);background:var(--field);border:1px solid var(--divider);border-radius:7px;padding:6px 10px}
+      .setting-row input[type=color]{width:48px;padding:2px}.setting-row textarea{width:100%}
+      .setting-row input[role=switch]{appearance:none;width:36px;height:20px;border-radius:12px;background:var(--muted);cursor:pointer;position:relative}
+      .setting-row input[role=switch]:before{content:"";position:absolute;top:3px;left:3px;background:white;width:14px;height:14px;border-radius:50%}
+      .setting-row input[role=switch]:checked{background:var(--accent)}.setting-row input[role=switch]:checked:before{left:19px;background:#292431}
+      dialog{background:var(--surface);color:var(--ink);border:1px solid var(--divider);border-radius:12px;min-width:280px}dialog label{display:block;padding:6px}
+      dialog::backdrop{background:#0007}
+      #bookmarkBar{height:32px;display:flex;align-items:center;gap:12px;padding:0 12px;background:var(--surface);overflow:auto}
+      #bookmarkBar button{display:block;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      #settingsPage button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+      #notice{z-index:4}
+    </style>
+  </head>
+  <body>
+    <!-- Lucide 0.468.0. License in assets/lucide-LICENSE.txt. -->
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      style="display: none"
+      aria-hidden="true"
+    >
+      <defs>
+        <symbol id="icon-gear" viewBox="0 0 24 24"><path d="M9 3h6l.6 2.8 2.4 1.4 2.7-.9 2 4-2.1 1.7v2l2.1 1.7-2 4-2.7-.9-2.4 1.4L15 23H9l-.6-2.8L6 18.8l-2.7.9-2-4L3.4 14v-2l-2.1-1.7 2-4 2.7.9 2.4-1.4Z"/><circle cx="12" cy="13" r="3"/></symbol>
+        <symbol id="icon-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v11h-7v-7h-4v7H3Z"/></symbol>
+        <symbol id="icon-back" viewBox="0 0 24 24">
+          <path d="m12 19-7-7 7-7" />
+          <path d="M19 12H5" />
+        </symbol>
+        <symbol id="icon-forward" viewBox="0 0 24 24">
+          <path d="M5 12h14" />
+          <path d="m12 5 7 7-7 7" />
+        </symbol>
+        <symbol id="icon-reload" viewBox="0 0 24 24">
+          <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+          <path d="M21 3v5h-5" />
+        </symbol>
+        <symbol id="icon-x" viewBox="0 0 24 24">
+          <path d="M18 6 6 18" />
+          <path d="m6 6 12 12" />
+        </symbol>
+        <symbol id="icon-plus" viewBox="0 0 24 24">
+          <path d="M5 12h14" />
+          <path d="M12 5v14" />
+        </symbol>
+        <symbol id="icon-min" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol>
+        <symbol id="icon-max" viewBox="0 0 24 24">
+          <rect width="18" height="18" x="3" y="3" rx="2" />
+        </symbol>
+        <symbol id="icon-restore" viewBox="0 0 24 24">
+          <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+          <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+        </symbol>
+        <symbol id="icon-info" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="10" />
+          <path d="M12 16v-4" />
+          <path d="M12 8h.01" />
+        </symbol>
+        <symbol id="icon-star" viewBox="0 0 24 24">
+          <path
+            d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"
+          />
+        </symbol>
+        <symbol id="icon-chevron" viewBox="0 0 24 24">
+          <path d="m6 9 6 6 6-6" />
+        </symbol>
+        <symbol id="icon-user" viewBox="0 0 24 24">
+          <path d="M18 20a6 6 0 0 0-12 0" />
+          <circle cx="12" cy="10" r="4" />
+          <circle cx="12" cy="12" r="10" />
+        </symbol>
+        <symbol id="icon-more" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="1" />
+          <circle cx="12" cy="5" r="1" />
+          <circle cx="12" cy="19" r="1" />
+        </symbol>
+        <symbol id="icon-moon" viewBox="0 0 24 24">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+        </symbol>
+        <symbol id="icon-search" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="8" />
+          <path d="m21 21-4.3-4.3" />
+        </symbol>
+        <symbol id="icon-globe" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="10" />
+          <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+          <path d="M2 12h20" />
+        </symbol>
+        <symbol id="icon-shield" viewBox="0 0 24 24">
+          <path d="M12 2 4 5.2v6.1c0 5.1 3.4 9.7 8 10.9 4.6-1.2 8-5.8 8-10.9V5.2L12 2Z" />
+        </symbol>
+      </defs>
+    </svg>
+    <header id="strip">
+      <div id="tabs" role="tablist" aria-label="Tabs"></div>
+      <button
+        class="round"
+        id="new"
+        data-icon="plus"
+        title="New tab (Ctrl+T)"
+      ></button>
+      <div class="windows">
+        <button id="min" data-icon="min" title="Minimize"></button
+        ><button id="max" data-icon="max" title="Maximize"></button
+        ><button id="quit" data-icon="x" title="Close window"></button>
+      </div>
+    </header>
+    <nav aria-label="Browser toolbar">
+      <button class="round" id="back" data-icon="back" title="Back"></button
+      ><button
+        class="round"
+        id="forward"
+        data-icon="forward"
+        title="Forward"
+      ></button
+      ><button
+        class="round"
+        id="reload"
+        data-icon="reload"
+        title="Reload"
+      ></button>
+      <button id="home" class="round" data-icon="home" title="Home" hidden></button><form id="omni">
+        <button
+          type="button"
+          id="info"
+          class="round"
+          data-icon="info"
+          title="Site information"
+        ></button
+        ><input
+          id="address"
+          maxlength="8192"
+          aria-label="Address bar"
+          placeholder="Search Google or enter an address"
+          autocomplete="off"
+          spellcheck="false"
+        /><button
+          type="button"
+          id="star"
+          class="round"
+          data-icon="star"
+          title="Bookmark for this session"
+        ></button
+        ><button
+          type="button"
+          id="shieldsBtn"
+          class="shields-btn"
+          title="Luna Shields"
+          aria-label="Luna Shields"
+          aria-expanded="false"
+        ><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-shield" /></svg><span id="shieldsBadge" class="shields-badge" hidden>0</span></button>
+      </form>
+      <button id="agent" class="pill" aria-expanded="false">
+        <span class="dot"></span>Agent <i data-icon="chevron"></i></button
+      ><button id="updateAction" class="pill" type="button" hidden>Update available</button
+      ><button id="profile" class="avatar" type="button" title="Profiles"
+        aria-label="Profiles" aria-expanded="false" aria-controls="profileMenu"></button
+      ><button
+        id="menu"
+        class="round"
+        data-icon="more"
+        title="Browser menu"
+      ></button>
+    </nav>
+    <div id="bookmarkBar" aria-label="Bookmarks" hidden></div>
+    <section id="settingsPage" hidden aria-label="Browser settings">
+      <aside class="settings-nav"><h2>Settings</h2><div id="categories"></div></aside>
+      <div class="settings-scroll"><div class="settings-inner">
+        <input id="filter" type="search" aria-label="Search settings" placeholder="Search settings">
+        <div id="sections"></div><p id="noMatches" hidden>No matching settings.</p>
+      </div></div>
+    </section>
+    <dialog id="clearDialog"><h2>Clear browsing data</h2><div id="clearChoices"></div><p><button id="dismissClear">Cancel</button> <button id="confirmClear">Clear selected data</button></p></dialog>
+    <div id="profileBackdrop" hidden></div>
+    <section id="profileMenu" aria-label="Profiles" hidden>
+      <div class="profile-person">
+        <span class="avatar" id="profileLargeAvatar" aria-hidden="true"></span>
+        <div><h2 id="profileActiveName"></h2><span id="profilePill" class="profile-pill">Persistent</span></div>
+      </div>
+      <div class="profile-actions" id="profileManage">
+        <button id="profileEdit">Edit Profile</button><button id="profileRemove">Delete Profile</button>
+      </div>
+      <div id="profileOthers">
+        <h3>Other profiles</h3>
+        <div id="profileChoices"></div>
+      </div>
+      <div class="profile-actions" id="profileMenuFooter">
+        <button id="profileAdd">+ Add</button>
+        <button id="profileNewPrivate">Open InPrivate Window <kbd>Ctrl+Shift+N</kbd></button>
+      </div>
+      <p id="profileMenuError" class="profile-error" role="alert" hidden></p>
+    </section>
+    <dialog id="profileEditor" aria-labelledby="profileEditorTitle">
+      <h2 id="profileEditorTitle"></h2>
+      <form id="profileForm">
+        <span id="profilePreview" class="avatar" aria-hidden="true"></span>
+        <label for="profileName">Profile name
+          <input id="profileName" maxlength="40" required autocomplete="off">
+        </label>
+        <fieldset><legend>Avatar color</legend><div class="profile-options" id="profileColors"></div></fieldset>
+        <fieldset><legend>Avatar icon</legend><div class="profile-options" id="profileIcons"></div></fieldset>
+        <p id="profileEditorError" class="profile-error" role="alert" hidden></p>
+        <div class="profile-submit">
+          <button type="button" id="profileEditorCancel">Cancel</button>
+          <button class="primary" type="submit" id="profileSave"></button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="profileDelete" aria-labelledby="profileDeleteTitle" aria-describedby="profileDeleteDescription">
+      <h2 id="profileDeleteTitle">Delete profile?</h2>
+      <p id="profileDeleteDescription"></p>
+      <p id="profileDeleteError" class="profile-error" role="alert" hidden></p>
+      <div class="profile-submit">
+        <button id="profileDeleteCancel" autofocus>Cancel</button>
+        <button class="danger" id="profileDeleteConfirm">Delete Profile</button>
+      </div>
+    </dialog>
+    <main>
+      <h1><i data-icon="moon"></i>Luna</h1>
+      <form id="search">
+        <i data-icon="search"></i
+        ><input
+          id="query"
+          maxlength="8192"
+          aria-label="Search or enter address"
+          placeholder="Search Google or enter an address"
+          autocomplete="off"
+        />
+      </form>
+    </main>
+    <div role="status" id="notice" hidden></div>
+    <script>
+      "use strict";
+      function icon(name) {
+        const ns = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(ns, "svg");
+        const use = document.createElementNS(ns, "use");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("aria-hidden", "true");
+        use.setAttribute("href", "#icon-" + name);
+        svg.append(use);
+        return svg;
+      }
+      const el = (id) => document.getElementById(id),
+        send = (value) => chrome.webview.postMessage(value);
+      document
+        .querySelectorAll("[data-icon]")
+        .forEach((node) => node.replaceChildren(icon(node.dataset.icon)));
+      document.querySelectorAll("button[id]").forEach(
+        (button) =>
+          (button.onclick = () => send(button.id)),
+      );
+      el("shieldsBtn").onclick = () => {
+        const rect = el("shieldsBtn").getBoundingClientRect();
+        send("shields-toggle " + Math.round(rect.right));
+      };
+      for (const [form, input] of [
+        ["omni", "address"],
+        ["search", "query"],
+      ]) {
+        el(form).onsubmit = (e) => {
+          e.preventDefault();
+          send("go " + el(input).value);
+        };
+      }
+      const address = el("address");
+      function focusAddress() {
+        address.focus();
+        address.select();
+      }
+      function tabNode(index) {
+        const tab = document.createElement("div"),
+          choose = document.createElement("button"),
+          close = document.createElement("button");
+        tab.className = "tab";
+        choose.className = "choose";
+        choose.setAttribute("role", "tab");
+        choose.append(icon("globe"), document.createElement("span"));
+        choose.onclick = () => send("tab " + index);
+        close.onclick = () => send("close " + index);
+        close.className = "close-tab";
+        close.append(icon("x"));
+        tab.append(choose, close);
+        return tab;
+      }
+      let timer;
+      chrome.webview.addEventListener("message", ({ data: s }) => {
+        if (s.focus) {
+          focusAddress();
+          return;
+        }
+        if (Number.isFinite(s.agentWidth)) document.documentElement.style.setProperty("--agent-width", s.agentWidth + "px");
+        if (s.agentButton) {
+          const btn = el("agent");
+          btn.setAttribute("aria-expanded", String(Boolean(s.agentButton.open)));
+          btn.classList.toggle("agent-connected", Boolean(s.agentButton.connected));
+          btn.classList.toggle("agent-running", Boolean(s.agentButton.running));
+          return;
+        }
+        if (s.browserUpdate) {
+          const update = s.browserUpdate;
+          updateAbout(update);
+          const button = el("updateAction");
+          button.hidden = !update.stage;
+          button.disabled = update.stage === "checking" || update.stage === "downloading";
+          button.textContent = update.stage === "available" ? (update.failed ? "Retry update" : "Update available")
+            : update.stage === "ready" ? "Restart to update" : update.status;
+          button.title = [update.status, update.notes].filter(Boolean).join("\n");
+          return;
+        }
+        if (s.shieldsButton) {
+          const btn = el("shieldsBtn"), badge = el("shieldsBadge");
+          const enabled = s.shieldsButton.enabled !== false;
+          const count = Number(s.shieldsButton.blockedCount || 0);
+          btn.setAttribute("aria-expanded", String(Boolean(s.shieldsButton.open)));
+          btn.classList.toggle("shields-down", !enabled);
+          btn.title = enabled
+            ? "Luna Shields (" + count + " blocked)"
+            : "Luna Shields (Down for this site)";
+          badge.hidden = !enabled || count <= 0;
+          badge.textContent = count > 999 ? "999+" : String(count);
+          return;
+        }
+        if (s.agentModels) {
+          updateAgentModels(s.agentModels);
+          return;
+        }
+        if (s.notice) {
+          clearTimeout(timer);
+          el("notice").textContent = s.notice;
+          el("notice").hidden = false;
+          timer = setTimeout(() => (el("notice").hidden = true), 3000);
+          return;
+        }
+        if (Object.hasOwn(s,"credential")) { showCredential(s); return; }
+        if (handleProfiles(s)) return;
+        updateSettings(s);
+        const tabs = el("tabs");
+        while (tabs.children.length > s.tabs.length) tabs.lastChild.remove();
+        s.tabs.forEach(([title, favicon], i) => {
+          if (!tabs.children[i]) tabs.append(tabNode(i));
+          const tab = tabs.children[i],
+            choose = tab.firstChild,
+            selected = i === s.active;
+          tab.classList.toggle("selected", selected);
+          choose.setAttribute("aria-selected", selected);
+          choose.lastChild.textContent = title;
+          choose.title = title;
+          tab.lastChild.title = "Close " + title;
+          if (choose.dataset.favicon !== favicon) {
+            const img = favicon === "gear" ? icon("gear") : favicon ? document.createElement("img") : icon("globe");
+            if (favicon && favicon !== "gear") {
+              img.alt = "";
+              img.src = favicon;
+            }
+            choose.firstChild.replaceWith(img);
+            choose.dataset.favicon = favicon;
+          }
+        });
+        if (
+          s.force ||
+          !document.hasFocus() ||
+          document.activeElement !== address
+        )
+          address.value = s.url;
+        if (s.force) el("query").value = "";
+        document.querySelector("main").hidden = !s.home;
+        el("back").disabled = !s.back;
+        el("forward").disabled = !s.forward;
+        el("reload").disabled = s.home;
+        el("reload").title = s.loading ? "Stop" : "Reload";
+        el("reload").replaceChildren(icon(s.loading ? "x" : "reload"));
+        el("new").disabled = s.limit;
+        el("star").disabled = !s.url || s.settingsPage;
+        el("star").setAttribute("aria-pressed", s.star);
+        el("max").title = s.max ? "Restore" : "Maximize";
+        el("max").replaceChildren(icon(s.max ? "restore" : "max"));
+      });
+      /*SETTINGS_SCRIPT*/
+      /*PROFILES_SCRIPT*/
+      send("ready");
+    </script>
+  </body>
+</html>

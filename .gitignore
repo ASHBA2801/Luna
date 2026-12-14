@@ -1,2 +1,5 @@
 /target/
 /evidence/
+/dist/
+/docs/interactive/verify-*.py
+__pycache__/

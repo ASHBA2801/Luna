@@ -1,11 +1,22 @@
 use std::error::Error;
-use std::io::Read;
-use std::time::Duration;
 
 use scraper::{ElementRef, Html, Node, Selector};
 use url::Url;
 
+pub mod broker;
+pub mod document_links;
+#[cfg(feature = "fixture-ui")]
+pub mod fixture_browser;
+pub mod memory;
 pub mod providers;
+pub mod request_policy;
+pub mod tabs;
+
+#[cfg(all(windows, feature = "fixture-ui"))]
+pub mod fixture_ui;
+
+#[cfg(all(windows, feature = "fixture-ui"))]
+mod fixture_profile;
 
 #[cfg(windows)]
 pub mod window;
@@ -19,6 +30,7 @@ pub struct Document {
     pub title: String,
     pub lines: Vec<String>,
     pub links: Vec<Link>,
+    pub stripped_active_content: bool,
 }
 
 #[derive(Debug)]
@@ -36,79 +48,66 @@ impl FixtureApproval {
     }
 
     pub fn fetch(self, fixture_root_der: &[u8]) -> Result<Document> {
-        let cert = reqwest::Certificate::from_der(fixture_root_der)?;
-        let client = reqwest::blocking::Client::builder()
-            .no_proxy()
-            .redirect(reqwest::redirect::Policy::none())
-            .tls_built_in_root_certs(false)
-            .add_root_certificate(cert)
-            .timeout(Duration::from_secs(5))
-            .build()?;
-        let mut response = client
-            .get(FIXTURE_URL)
-            .header("Accept", "text/html")
-            .send()?;
-        if response.status() != reqwest::StatusCode::OK
-            || response.remote_addr() != Some("127.0.0.1:37443".parse()?)
-            || response.headers().contains_key("content-encoding")
-            || !response
-                .headers()
-                .get("content-type")
-                .and_then(|value| value.to_str().ok())
-                .is_some_and(|value| value.split(';').next() == Some("text/html"))
-        {
-            return Err(
-                "Expected an uncompressed HTML response from the exact fixture peer".into(),
-            );
-        }
-        let mut body = Vec::new();
-        response
-            .by_ref()
-            .take(MAX_BODY + 1)
-            .read_to_end(&mut body)?;
-        if body.len() as u64 > MAX_BODY {
-            return Err("Fixture document exceeded 64 KiB".into());
-        }
-        Ok(Document::parse(
-            std::str::from_utf8(&body)?,
-            &Url::parse(FIXTURE_URL)?,
-        ))
+        broker::fetch_fixture(fixture_root_der).map_err(|error| error.reason().into())
     }
 }
 
-fn visible(element: ElementRef<'_>) -> bool {
-    std::iter::once(element)
-        .chain(element.ancestors().filter_map(ElementRef::wrap))
-        .all(|ancestor| {
-            !ancestor
-                .value()
-                .attrs()
-                .any(|(key, _)| matches!(key, "hidden" | "contenteditable"))
-                && !matches!(
-                    ancestor.value().name(),
-                    "script"
-                        | "style"
-                        | "form"
-                        | "textarea"
-                        | "select"
-                        | "button"
-                        | "iframe"
-                        | "noscript"
-                        | "template"
-                        | "svg"
-                        | "object"
-                        | "audio"
-                        | "video"
-                )
-        })
+fn discarded(element: ElementRef<'_>) -> bool {
+    element
+        .value()
+        .attrs()
+        .any(|(key, _)| matches!(key, "hidden" | "contenteditable"))
+        || matches!(
+            element.value().name(),
+            "script"
+                | "style"
+                | "form"
+                | "input"
+                | "textarea"
+                | "select"
+                | "button"
+                | "iframe"
+                | "frame"
+                | "noscript"
+                | "template"
+                | "svg"
+                | "math"
+                | "object"
+                | "embed"
+                | "audio"
+                | "video"
+                | "img"
+                | "picture"
+                | "link"
+                | "base"
+        )
 }
 
+fn visible(element: ElementRef<'_>) -> bool {
+    !std::iter::once(element)
+        .chain(element.ancestors().filter_map(ElementRef::wrap))
+        .any(discarded)
+}
+
+fn has_active_markup(element: ElementRef<'_>) -> bool {
+    discarded(element)
+        || element.value().attrs().any(|(key, value)| {
+            key.starts_with("on")
+                || matches!(key, "src" | "srcset" | "style" | "ping" | "autofocus")
+                || (key == "http-equiv" && value.eq_ignore_ascii_case("refresh"))
+        })
+}
 fn plain(value: &str) -> String {
     value.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 impl Document {
-    pub fn parse(source: &str, base: &Url) -> Self {
+    /// Reject oversized input before allocating a parser tree. This is also used
+    /// for the fixture; the broker rejects encoded response bodies.
+    pub fn parse_bounded(source: &str, base: &Url) -> Result<Self> {
+        if source.len() as u64 > MAX_BODY {
+            return Err("Document exceeded 64 KiB parser input limit".into());
+        }
         let html = Html::parse_document(source);
         let title = html
             .select(&Selector::parse("head title").unwrap())
@@ -138,13 +137,12 @@ impl Document {
             .select(&Selector::parse("a[href]").unwrap())
             .filter(|element| visible(*element))
             .filter_map(|element| {
-                let destination = base.join(element.value().attr("href")?).ok()?;
-                if destination.scheme() != "https"
-                    || !destination.username().is_empty()
-                    || destination.password().is_some()
-                {
-                    return None;
-                }
+                let href = element.value().attr("href")?;
+                let resolved = base.join(href).ok()?;
+                let destination = request_policy::Destination::parse(resolved.as_str())
+                    .ok()?
+                    .url()
+                    .clone();
                 let label = element
                     .descendants()
                     .filter_map(|node| match node.value() {
@@ -162,19 +160,25 @@ impl Document {
                 let label = plain(&label);
                 (!label.is_empty()).then_some(Link { label, destination })
             })
+            .take(256)
             .collect();
-        Self {
+        Ok(Self {
             title,
             lines,
             links,
-        }
+            stripped_active_content: html
+                .tree
+                .nodes()
+                .filter_map(ElementRef::wrap)
+                .any(has_active_markup),
+        })
     }
 
     pub fn native_text(&self) -> String {
         let links = self
             .links
             .iter()
-            .map(|link| format!("{} — {}", link.label, link.destination))
+            .map(|link| format!("{} Ã¢â‚¬â€ {}", link.label, link.destination))
             .collect::<Vec<_>>();
         format!(
             "{}\r\n\r\n{}\r\n\r\n{}",
@@ -225,12 +229,14 @@ mod tests {
 
     #[test]
     fn fixture_is_reduced_to_inert_records() {
-        let document = Document::parse(
+        let document = Document::parse_bounded(
             include_str!("../fixtures/reading.html"),
             &Url::parse(FIXTURE_URL).unwrap(),
-        );
+        )
+        .unwrap();
         let html = document.inert_html();
         assert_eq!(document.title, "Luna <protected> fixture");
+        assert!(document.stripped_active_content);
         assert_eq!(document.links.len(), 1);
         assert_eq!(
             document.links[0].destination.as_str(),
@@ -248,6 +254,35 @@ mod tests {
             "http-equiv=refresh",
         ] {
             assert!(!html.contains(forbidden), "unexpected {forbidden}");
+        }
+    }
+
+    #[test]
+    fn rejects_large_inputs_and_discards_active_or_editable_content() {
+        let base = Url::parse("https://example.com/").unwrap();
+        assert!(Document::parse_bounded(&"x".repeat(MAX_BODY as usize + 1), &base).is_err());
+        let document = Document::parse_bounded(
+            r#"<title>&lt;safe&gt;</title><p>visible &amp; safe</p><div contenteditable>private edit</div><form>form text</form><script>evil()</script><iframe src="https://tracker.test">frame</iframe><a href="https://user:pw@example.com/">bad</a><a href="/ok?q=1">good</a>"#,
+            &base,
+        ).unwrap();
+        let rendered = document.inert_html();
+        assert!(rendered.contains("&lt;safe&gt;"));
+        assert!(rendered.contains("visible &amp; safe"));
+        assert!(document.stripped_active_content);
+        assert_eq!(document.links.len(), 1);
+        assert_eq!(
+            document.links[0].destination.as_str(),
+            "https://example.com/ok?q=1"
+        );
+        for forbidden in [
+            "private edit",
+            "form text",
+            "evil()",
+            "tracker.test",
+            "href=",
+            "src=",
+        ] {
+            assert!(!rendered.contains(forbidden), "unexpected {forbidden}");
         }
     }
 }

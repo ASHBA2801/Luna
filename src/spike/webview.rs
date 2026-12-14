@@ -362,10 +362,10 @@ fn experiment(profile: &Profile, interrupt: bool) -> Result<()> {
     if PathBuf::from(take_pwstr(data_folder)).canonicalize()? != profile.root {
         return Err("WebView2 did not use the disposable profile directory".into());
     }
-    let html = Document::parse(
+    let html = Document::parse_bounded(
         include_str!("../../fixtures/reading.html"),
         &FIXTURE_URL.parse()?,
-    )
+    )?
     .inert_html();
     let html = window::wide(&html);
     let first = View::open(&env, &html)?;
